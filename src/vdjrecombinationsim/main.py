@@ -65,10 +65,10 @@ def main(argv: list[str] | None = None) -> None:
 
     if args.visual:
         try:
-            from .visual import show  # tkinter is only imported when asked for
+            from .visual import show  # Qt is only loaded when asked for
         except ImportError as error:
-            raise SystemExit(f"--visual needs Tk, which this Python lacks ({error}). Use `uv run vdjsim --visual`, "
-                             "which uses a Python that includes Tk, or run without --visual.")
+            raise SystemExit(f"--visual needs PySide6 ({error}). Run `uv sync` to install it, or run without "
+                             "--visual for text output.")
         show(simulation, delay=args.delay)
         return
 

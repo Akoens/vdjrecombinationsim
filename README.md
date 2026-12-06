@@ -21,7 +21,8 @@ Get the file for your system from the
 | macOS (Apple silicon) | `vdjsim-macos-arm64` | `chmod +x vdjsim-macos-arm64 && xattr -d com.apple.quarantine vdjsim-macos-arm64`, then `./vdjsim-macos-arm64` |
 
 Add `--visual` to open the animated window, e.g. `./vdjsim-linux-x86_64 --visual`.
-The binaries are not code-signed, which is why Windows and macOS ask for confirmation.
+The binaries are not code-signed, which is why Windows and macOS ask for confirmation. Each is
+about 85 MB, because it contains Python and Qt.
 
 ## Run from source
 
@@ -35,7 +36,7 @@ uv run vdjsim                 # print every attempt until 10 are functional
 uv run vdjsim --visual        # animated window
 ```
 
-uv downloads the right Python (3.13, with Tk for the window) and the dependencies on first run.
+uv downloads the right Python (3.13) and the dependencies (PySide6 for the window, about 250 MB) on first run.
 
 ## Options
 
@@ -122,7 +123,7 @@ src/vdjrecombinationsim/
 ├── germline.py        load the FASTA, RAG scan: find V, D, J by their RSSs
 ├── recombination.py   one attempt: P/trim/N at the joins, assemble, translate, classify
 ├── simulator.py       repeat attempts until enough are functional
-├── visual.py          tkinter window (only loaded with --visual)
+├── visual.py          Qt (PySide6) window (only loaded with --visual)
 ├── settings.py        window settings: defaults, themes, colour palettes, saving
 ├── data/germline.fasta  artificial heavy-chain locus: 5 V, 4 D, 3 J, constant region
 └── genetics/          DNA, Protein and Sequence classes, genetic code, RSS constants
