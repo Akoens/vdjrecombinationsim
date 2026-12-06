@@ -34,18 +34,22 @@ class Rearrangement:
     j: Segment
     vd: Junction
     dj: Junction
-    pieces: tuple[tuple[str, str], ...]  # (kind, seq), kind in V D J C P N, in assembled order
-    trimmed: tuple[tuple[str, str], ...]  # pieces plus ("T", bases removed by trimming) where they were
+    trimmed: tuple[tuple[str, str], ...]  # (kind, seq) in order: V D J C P N pieces, and T = bases trimmed away
     dna: str
     protein: str
     status: str  # "functional" | "frameshift" | "stop codon"
+
+    @property
+    def pieces(self) -> tuple[tuple[str, str], ...]:
+        """The pieces of the final DNA, in order (the trimmed bases left out)."""
+        return tuple(piece for piece in self.trimmed if piece[0] != "T")
 
     @property
     def functional(self) -> bool:
         return self.status == "functional"
 
 
-def _revcomp(seq: str) -> str:
+def revcomp(seq: str) -> str:
     return DNA(seq).reverse_complement().sequence
 
 
@@ -62,7 +66,7 @@ def open_3prime(seq: str, p: int, trim: int) -> tuple[str, str, str]:
     """
     # The RAG hairpin is nicked off-centre: the last p bases fold back, adding their
     # reverse complement (a palindrome) after the segment end.
-    opened = seq + _revcomp(seq[-p:])
+    opened = seq + revcomp(seq[-p:])
     # The exonuclease then chews `trim` bases off that end; it reaches the P bases first.
     kept, trimmed = opened[:len(opened) - trim], opened[len(opened) - trim:]
     return kept[:len(seq)], kept[len(seq):], trimmed
@@ -73,7 +77,7 @@ def open_5prime(seq: str, p: int, trim: int) -> tuple[str, str, str]:
     Mirror image of open_3prime for the 5' (left) end of `seq`.
     :return: (trimmed nucleotides, remaining P nucleotides, remaining germline)
     """
-    opened = _revcomp(seq[:p]) + seq
+    opened = revcomp(seq[:p]) + seq
     trimmed, kept = opened[:trim], opened[trim:]
     p_left = max(0, p - trim)  # P bases that survived trimming
     return trimmed, kept[:p_left], kept[p_left:]
@@ -126,11 +130,10 @@ def assemble(germline: Germline, v: Segment, d: Segment, j: Segment, dj: Junctio
         ("V", v_core), ("P", v_p3), ("T", v_t3), ("N", vd.n), ("T", d_t5), ("P", d_p5), ("D", d_core),
         ("P", d_p3), ("T", d_t3), ("N", dj.n), ("T", j_t5), ("P", j_p5), ("J", j_core), ("C", germline.constant),
     ) if seq)
-    pieces = tuple(piece for piece in trimmed if piece[0] != "T")
-    dna = "".join(seq for _, seq in pieces)
+    dna = "".join(seq for kind, seq in trimmed if kind != "T")
     protein = DNA(dna).translate().sequence
     status = classify(protein, len(dna) - len(germline.constant), germline.constant_frame)
-    return Rearrangement(attempt, v, d, j, vd, dj, pieces, trimmed, dna, protein, status)
+    return Rearrangement(attempt, v, d, j, vd, dj, trimmed, dna, protein, status)
 
 
 def recombine(germline: Germline, rng: random.Random, attempt: int = 0) -> Rearrangement:

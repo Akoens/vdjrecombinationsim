@@ -12,6 +12,7 @@ from pathlib import Path
 from vdjrecombinationsim.genetics.constants import CODON_TO_AMINO_ACIDS, CONSTANT_AA, CONSTANT_START, HEPTAMER, NONAMER
 from vdjrecombinationsim.genetics.dna import DNA
 from vdjrecombinationsim.germline import RSS3, RSS5, scan
+from vdjrecombinationsim.recombination import revcomp
 
 OUT = Path(__file__).parent.parent / "src" / "vdjrecombinationsim" / "data" / "germline.fasta"
 rng = random.Random(2024)
@@ -24,23 +25,15 @@ SENSE = [c for aa, cs in CODONS.items() if aa != "*" for c in cs]
 J_TAIL = "TGGGGCCAAGGGACCCTGGTCACCGTCTCCTCAG"
 
 
-def revcomp(seq: str) -> str:
-    return DNA(seq).reverse_complement().sequence
-
-
 def nt(n: int) -> str:
     return "".join(rng.choices("ACGT", k=n))
-
-
-def clean(seq: str) -> bool:
-    """True if `seq` contains no RSS motif and no constant-region start."""
-    return not (RSS3.search(seq) or RSS5.search(seq) or CONSTANT_START in seq)
 
 
 def filler(n: int) -> str:
     while True:
         s = nt(n)
-        if "ATG" not in s and clean(s):
+        # No ATG (a V starts at the first ATG) and no accidental RSS or constant-region start.
+        if "ATG" not in s and not (RSS3.search(s) or RSS5.search(s) or CONSTANT_START in s):
             return s
 
 

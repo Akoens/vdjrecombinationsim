@@ -5,9 +5,7 @@ description = "Simulates V(D)J recombination of B-cell heavy-chain receptors."
 readme = "README.md"
 license = "GPL-3.0-only"
 requires-python = ">=3.12"
-dependencies = [
-    "docopt-ng>=0.9.0",
-]
+dependencies = []
 
 [project.scripts]
 vdjsim = "vdjrecombinationsim.main:main"
@@ -33,7 +31,7 @@ python-preference = "only-managed"
 
 [tool.pyright]
 # Point the editor's language server (pyright/basedpyright) at uv's virtualenv, so it finds
-# the installed packages (docopt, pytest) and this package itself.
+# the installed packages (pytest) and this package itself.
 venvPath = "."
 venv = ".venv"
 

@@ -212,10 +212,6 @@ class Panel:
         }[self.roles[widget]]
         widget.configure(**options)
 
-    def set_role(self, widget: tk.Misc, role: str) -> None:
-        self.roles[widget] = role
-        self.style(widget)
-
     def button(self, parent: tk.Misc, text: str, command) -> tk.Label:
         """A flat, themed button. Built from a Label because macOS ignores tk.Button colours."""
         b = tk.Label(parent, text=text, padx=12, pady=5, cursor="hand2")
@@ -270,9 +266,8 @@ class Panel:
 
     def stop(self, label: str) -> None:
         self.toggle_pause(True)
-        self.paused = True
         self.pause_button.configure(text=label)
-        self.set_role(self.pause_button, "button-off")
+        self.register(self.pause_button, "button-off")
 
     def advance(self) -> None:
         """Next step of this attempt, or the next attempt after its last step."""
@@ -366,7 +361,7 @@ class Panel:
             for value, label in options:
                 b = self.button(controls, label, lambda v=value: self.change(key, v))
                 if s[key] == value:
-                    self.set_role(b, "button-on")
+                    self.register(b, "button-on")
                 b.pack(side="left", padx=(0, 4))
 
         sizes = settings_store.FONT_SIZES
@@ -377,9 +372,9 @@ class Panel:
         larger = self.button(controls, "A+", lambda: self.change("font_size", s["font_size"] + 1))
         larger.pack(side="left")
         if s["font_size"] <= sizes[0]:
-            self.set_role(smaller, "button-off")
+            self.register(smaller, "button-off")
         if s["font_size"] >= sizes[-1]:
-            self.set_role(larger, "button-off")
+            self.register(larger, "button-off")
 
         choice(row(1, "Theme", "Dark or light background."), "theme", [("dark", "Dark"), ("light", "Light")])
         choice(row(2, "Colours", "Colour-blind safe uses the Okabe-Ito palette."), "palette",

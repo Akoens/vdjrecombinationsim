@@ -39,7 +39,7 @@ Simulate V(D)J recombination of the **variable region of a B-cell immunoglobulin
 | RSS matching | Exact consensus, regex with spacer of exactly 12 or 23. | We write the data; mismatch tolerance is unneeded. |
 | Translation | Own `DNA.translate()` (fixed), no Biopython. | Already written and tested; no new dependency. |
 | Allelic exclusion | Not modelled: every attempt is independent. | Assignment counts attempts, not cells. |
-| CLI | `docopt-ng` (maintained drop-in for docopt). | docopt 0.6.2 is dead and warns on 3.12+. |
+| CLI | stdlib `argparse`. | No dependency; docopt is unmaintained. |
 | Visual | `tkinter`, behind `--visual`. | Stdlib, opens a window, no extra dependency. |
 | Python | uv-managed CPython 3.13 (`python-preference = "only-managed"`). | It bundles Tk; distro Pythons often don't. |
 | P-addition length | 1–10 nt as the assignment says. | Real P-additions are 1–2 nt: teaching simplification. |
@@ -117,7 +117,7 @@ functional.
 ```text
 src/vdjrecombinationsim/
 ├── __main__.py          python -m vdjrecombinationsim
-├── main.py              docopt CLI, text printer
+├── main.py              argparse CLI, text printer
 ├── germline.py          load FASTA, RAG scan → Segment list          (no randomness)
 ├── recombination.py     junction ops + recombine() → Rearrangement   (randomness via rng arg)
 ├── simulator.py         RecombinationSimulation: loop until N functional
@@ -171,7 +171,7 @@ class Rearrangement:
 ### 6.1 CLI
 
 ```text
-vdjsim [--seed=<n>] [--count=<n>] [--germline=<fasta>] [--visual] [--delay=<ms>]
+vdjsim [-h] [--seed N] [--count N] [--germline FASTA] [--visual] [--delay MS]
 ```
 
 Defaults: seed 42, count 10, packaged germline, headless.

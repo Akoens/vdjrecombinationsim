@@ -1,13 +1,10 @@
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
 
-
-class Sequence(ABC):
+class Sequence:
     """Base class for an immutable biological sequence (DNA, protein) stored as a string."""
 
 
-    @abstractmethod
     def __init__(self, sequence: str):
         """
         Check that the sequence is a non-empty string, then store it.

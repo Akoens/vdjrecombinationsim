@@ -47,7 +47,7 @@ uv downloads the right Python (3.13, with Tk for the window) and the dependencie
 | `--visual` | off | Open the animated window instead of printing. |
 | `--delay=<ms>` | `700` | Visual mode: milliseconds per animation step (also a slider in the window). |
 
-`vdjsim --help` shows the same list.
+`vdjsim --help` shows the same list. Both `--seed 7` and `--seed=7` work.
 
 ## Example output
 
@@ -118,7 +118,7 @@ The full design is in [`docs/sdd.md`](docs/sdd.md). The assignment it implements
 
 ```text
 src/vdjrecombinationsim/
-├── main.py            command line (docopt) and text output
+├── main.py            command line (argparse) and text output
 ├── germline.py        load the FASTA, RAG scan: find V, D, J by their RSSs
 ├── recombination.py   one attempt: P/trim/N at the joins, assemble, translate, classify
 ├── simulator.py       repeat attempts until enough are functional
