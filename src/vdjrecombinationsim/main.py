@@ -1,28 +1,60 @@
 """
-This Project simulates the recombination of the vdj segments in developing
-lymphocytes during the early stages of T and B cell maturation.
+Simulates V(D)J recombination of the variable region of a B-cell immunoglobulin heavy chain.
 
-Create on 2024-12-16 11:23
+Usage:
+  vdjsim [--seed=<n>] [--count=<n>] [--germline=<fasta>] [--visual] [--delay=<ms>]
+  vdjsim -h | --help
+
+Options:
+  --seed=<n>          Random seed; the same seed gives the same output [default: 42].
+  --count=<n>         Stop after this many functional rearrangements [default: 10].
+  --germline=<fasta>  Germline locus FASTA (default: the packaged artificial locus).
+  --visual            Open a window that animates the rearrangements instead of printing.
+  --delay=<ms>        Visual mode: milliseconds per animation step [default: 400].
+  -h --help           Show this help.
+
+Created on 2024-12-16 11:23
 A F Koens
 """
+from collections import Counter
 
-# - [X] Define & Create Germline DNA
-# - [X] Definition of Heptamer and Nonamer
-# - [ ] Search for Recombination Signal Sequences(RSSs) with the "RAG(enzyme)" function that identifies RSSs"
-# - [ ] Cleaving of sequence (removing excess DNA)
-# - [ ] Introduce Random nucleotides at cutoff point.
-# - [ ] Check for valid proteins e.g. they can be translated from start to stop
+from docopt import docopt
 
-from vdjrecombinationsim.genetics.dna import DNA
+from . import germline as germline_module
+from .recombination import Rearrangement
+from .simulator import RecombinationSimulation
 
-def main():
-    # create a sequence object
-    my_seq = DNA("CATGTAGACTAG")
 
-    # print out some details about it
-    print("seq %s is %i bases long" % (my_seq, len(my_seq)))
-    print("reverse complement is %s" % my_seq.reverse_complement())
-    print("protein translation is %s" % my_seq.translate(start_from="ATG"))
+def describe(r: Rearrangement) -> str:
+    status = "FUNCTIONAL" if r.functional else f"NON-FUNCTIONAL ({r.status})"
+    return (f"#{r.attempt}  {r.v.name}-{r.d.name}-{r.j.name}  {status}\n"
+            f"DNA      {r.dna}\n"
+            f"Protein  {r.protein}\n")
 
-if __name__ == '__main__':
+
+def summary(statuses: Counter) -> str:
+    total = sum(statuses.values())
+    failed = total - statuses["functional"]
+    return (f"{statuses['functional']} functional / {total} attempts "
+            f"({failed} non-functional: {statuses['frameshift']} frameshift, {statuses['stop codon']} stop codon)")
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = docopt(__doc__, argv=argv)
+    germline = germline_module.load(args["--germline"] or germline_module.DEFAULT_FASTA)
+    simulation = RecombinationSimulation(germline, seed=int(args["--seed"]), count=int(args["--count"]))
+
+    if args["--visual"]:
+        from .visual import show  # tkinter is only imported when asked for
+        show(simulation, delay=int(args["--delay"]))
+        return
+
+    statuses = Counter()
+    for r in simulation.run():
+        statuses[r.status] += 1
+        print(describe(r))
+    print(summary(statuses))
+
+
+if __name__ == "__main__":
     main()

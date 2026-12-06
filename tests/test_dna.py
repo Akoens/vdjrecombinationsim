@@ -42,7 +42,15 @@ def test_complement_sequence(sequence, expected):
 def test_reverse_complement(sequence, expected):
     assert DNA(sequence).reverse_complement() == DNA(expected)
 
-def test_translate(sequence, expected):
-    # TODO add parameterized tot translate test case.
-    pass
-    assert DNA(sequence).translate() == Sequence(expected)
+@pytest.mark.parametrize('sequence, start_from, expected', [
+    ('ATGGCC', 0, 'MA'),
+    ('CATGTAGACTAG', 'ATG', 'M*T'),  # trailing partial codon is ignored, stop kept as '*'
+    ('GGATGAAA', 2, 'MK'),
+])
+def test_translate(sequence, start_from, expected):
+    assert DNA(sequence).translate(start_from).sequence == expected
+
+
+def test_translate_missing_start():
+    with pytest.raises(ValueError):
+        DNA('GGGGGG').translate('ATG')

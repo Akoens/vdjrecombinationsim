@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from multiprocessing.managers import Value
-
 from .sequence import Sequence
 from .protein import Protein
 
@@ -79,7 +77,6 @@ class DNA(Sequence):
         :return: A protein sequence as an instance of Sequence.
         """
 
-
         if type(start_from) is not int and type(start_from) is not str :
             raise TypeError(f"Keyword argument 'start_from' can only be int or str, {type(start_from)} was given.")
 
@@ -90,10 +87,12 @@ class DNA(Sequence):
         else:
             sliding_window = self.sequence.find(start_from)
 
-        # TODO check for codons shorter than 3, either trim them?
-        # TODO implement check on stop codon, have it cut off
-        # Split sequence into codons with reading frame starting at 0.
-        codons = [self.sequence[i:i + 3] for i in range(sliding_window, len(self.sequence), 3)]
+        if sliding_window < 0:
+            raise ValueError(f"{start_from!r} not found in sequence.")
+
+        # Split into codons from the start position; a trailing partial codon is ignored.
+        # Stop codons are kept as '*' so callers can see where they are.
+        codons = [self.sequence[i:i + 3] for i in range(sliding_window, len(self.sequence) - 2, 3)]
 
         # Translate the codons to acids and combine them to form a protein.
         acids = "".join([self.CODON_TO_AMINO_ACIDS[codon] for codon in codons])

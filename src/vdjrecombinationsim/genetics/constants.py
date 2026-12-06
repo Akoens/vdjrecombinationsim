@@ -1,5 +1,3 @@
-from enum import Enum
-
 AMINO_ACIDS = {
     "A": "Alanine",
     "R": "Arginine",
@@ -25,13 +23,15 @@ AMINO_ACIDS = {
 }
 
 
-class Heptamers(Enum):
-    bp12 = ("CACTGTG", "GTGACAC")
-    bp23 = ("CACAGTG", "GTGTCAC")
+# Recombination signal sequence (RSS) consensus, written as the 3' RSS of a coding
+# segment: heptamer, 12 or 23 bp spacer, nonamer. A 5' RSS is its reverse complement.
+HEPTAMER = "CACAGTG"
+NONAMER = "ACAAAAACC"
+SPACERS = (12, 23)
 
-
-class Nonamers(Enum):
-    bp12 = ("GGTTTTTGT", "CCAAAAACA")
-    bp23 = ("ACAAAAACC", "TGTTTTTGG")
-
-
+# Start of the heavy-chain constant region DNA, and the amino acids it must translate to.
+CONSTANT_START = "CCTCCACCAAGG"
+CONSTANT_AA = (
+    "STKGPSVFPLAPSSKSTSGGTAALGCLVKDYFPEPVTVSWNSGALTSGVHTFPAVLQSSGLYSLSSVVTVPSSSLGTQTYIC"
+    "NVNHKPSNTKVDKKVGERPAQGGRVSAGSQAQRSCLDASRLCSPSPGQQGRPRLPLHPEASARPTHAQGEG"
+)
