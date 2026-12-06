@@ -108,7 +108,8 @@ ROW_HELP = {
                  "see where it came from.",
     "Protein": "The translated protein. Hover an amino acid for its name.",
 }
-CONTROLS = ("Space: pause/resume. Left/Right arrow: previous/next step. H: help. S: settings. "
+CONTROLS = ("Space: pause/resume. Left/Right arrow: previous/next step. H: open/close help. "
+            "S: open/close settings. Esc also closes them. "
             "Click a step in the bar to jump to it. Click an attempt in the log to view it again. "
             "Scroll when the window is smaller than the picture.")
 ROW_LABELS = ("Germline", "After V-DJ", "Rearranged", "Junctions", "Protein")
@@ -309,8 +310,8 @@ class Panel(QWidget):
         bar.addWidget(self.speed)
         bar.addWidget(speed_label)
         bar.addStretch()
-        bar.addWidget(self.button("Settings", self.open_settings))
-        bar.addWidget(self.button("Help", self.open_help))
+        bar.addWidget(self.button("Settings", self.toggle_settings))
+        bar.addWidget(self.button("Help", self.toggle_help))
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -318,7 +319,7 @@ class Panel(QWidget):
         layout.addLayout(bar)
 
         for key, action in (("Space", self.toggle_pause), ("Right", self.step_forward), ("Left", self.back),
-                            ("H", self.open_help), ("S", self.open_settings)):
+                            ("H", self.toggle_help), ("S", self.toggle_settings)):
             QShortcut(QKeySequence(key), self, action)
 
         self.timer = QTimer(self)
@@ -375,6 +376,20 @@ class Panel(QWidget):
         settings_store.save(self.settings)
         self.apply_settings()
 
+    @staticmethod
+    def toggle(dialog: QDialog | None, open_it: Callable[[], None]) -> None:
+        """Close the dialog if it is open, otherwise open it."""
+        if dialog is not None and dialog.isVisible():
+            dialog.hide()
+        else:
+            open_it()
+
+    def toggle_settings(self) -> None:
+        self.toggle(self.settings_dialog, self.open_settings)
+
+    def toggle_help(self) -> None:
+        self.toggle(self.help_dialog, self.open_help)
+
     def open_settings(self) -> None:
         if self.settings_dialog is None:
             self.settings_dialog = dialog = QDialog(self)
@@ -429,6 +444,8 @@ class Panel(QWidget):
             saved_in.setObjectName("muted")
             footer.addWidget(saved_in)
             footer.addStretch()
+            footer.addWidget(self.button("Close", dialog.hide))
+            QShortcut(QKeySequence("S"), dialog, dialog.hide)  # the key that opened it closes it (Esc works too)
             grid.addLayout(footer, 10, 0, 1, 2)
             self.update_settings_dialog()
         self.settings_dialog.show()
@@ -456,7 +473,13 @@ class Panel(QWidget):
             dialog.setWindowTitle("How to read this window")
             dialog.resize(760, 640)
             self.help_browser = QTextBrowser()
-            QVBoxLayout(dialog).addWidget(self.help_browser)
+            help_layout = QVBoxLayout(dialog)
+            help_layout.addWidget(self.help_browser)
+            close_row = QHBoxLayout()
+            close_row.addStretch()
+            close_row.addWidget(self.button("Close", dialog.hide))
+            QShortcut(QKeySequence("H"), dialog, dialog.hide)  # the key that opened it closes it (Esc works too)
+            help_layout.addLayout(close_row)
             self.help_browser.setHtml(self.help_html())
         self.help_dialog.show()
         self.help_dialog.raise_()

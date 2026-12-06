@@ -71,7 +71,8 @@ junctions → translate & check**. The box under the step bar explains in plain 
 current step does.
 
 - Hover any block, triangle, base or amino acid for a tooltip. The `?` icons explain each row.
-- **Space** pauses and resumes. **← / →** go one step back or forward. **H** opens help, **S** settings.
+- **Space** pauses and resumes. **← / →** go one step back or forward. **H** opens or closes help,
+  **S** settings; **Esc** or the **Close** button closes them too.
 - Click a step in the bar to jump to it. Click an attempt in the log to view it again.
 - The window and the divider between the picture and the log can be resized. The picture scrolls with
   the mouse wheel when it doesn't fit.
