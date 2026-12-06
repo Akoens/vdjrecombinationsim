@@ -29,7 +29,7 @@ def test_incorrect_nucleotides_in_sequence():
     ('CTCAGTTGAC', 'GAGTCAACTG')
 ])
 def test_complement_sequence(sequence, expected):
-    assert DNA(sequence).compliment() == DNA(expected)
+    assert DNA(sequence).complement() == DNA(expected)
 
 
 @pytest.mark.parametrize('sequence,expected', [

@@ -1,13 +1,16 @@
 from __future__ import annotations
 from abc import ABC, abstractmethod
 
+
 class Sequence(ABC):
+    """Base class for an immutable biological sequence (DNA, protein) stored as a string."""
+
+
     @abstractmethod
     def __init__(self, sequence: str):
         """
-        The Sequence object is for
-        Check sequence variable for required type and length then storing it.
-        :param sequence:
+        Check that the sequence is a non-empty string, then store it.
+        :param sequence: the sequence as a string of one-letter codes.
         """
 
         if type(sequence) is not str:
@@ -22,22 +25,14 @@ class Sequence(ABC):
     @property
     def sequence(self):
         """
-        Sequence is defined as a property to make it static and ensure it can not be altered externally.
+        Read-only: a property without a setter, so the sequence can not be altered externally.
         :return: The content of the sequence as a string.
         """
         return self._sequence
 
-    @sequence.getter
-    def get_sequence(self) -> str:
-        """
-        The getter is so the sequence string can still be retrieved from the sequence object.
-        :return: Sequence as a string.
-        """
-        return self.sequence
-
     def __len__(self) -> int:
         """
-        Returns the length of the DNA sequence.
+        Returns the length of the sequence.
         :return: length of sequence as int.
         """
         return len(self.sequence)
@@ -45,10 +40,10 @@ class Sequence(ABC):
     def __eq__(self, other: Sequence) -> bool:
         """
         Compares the _sequence of this instance against the other. So the two can be differentiated
-        :param other: Another instance of DNA sequence.
+        :param other: Another Sequence instance.
         :return: Boolean of equality between the two instances.
         """
-        # Check if other is instance of DNA
+        # Only another Sequence can be equal
         if not isinstance(other, Sequence):
             return False
         # Return equality of sequences
@@ -56,8 +51,7 @@ class Sequence(ABC):
 
     def __str__(self) -> str:
         """
-        Returns this DNA sequence string in case of object being accessed
-        in a context where it needs to be readable.
-        :return: string representation of this DNA sequence.
+        Returns the sequence string, so the object prints readably.
+        :return: the sequence as a string.
         """
         return self.sequence

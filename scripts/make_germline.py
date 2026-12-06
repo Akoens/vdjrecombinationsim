@@ -9,7 +9,7 @@ exactly the segments that were generated. The seed is fixed, so the output is st
 import random
 from pathlib import Path
 
-from vdjrecombinationsim.genetics.constants import CONSTANT_AA, CONSTANT_START, HEPTAMER, NONAMER
+from vdjrecombinationsim.genetics.constants import CODON_TO_AMINO_ACIDS, CONSTANT_AA, CONSTANT_START, HEPTAMER, NONAMER
 from vdjrecombinationsim.genetics.dna import DNA
 from vdjrecombinationsim.germline import RSS3, RSS5, scan
 
@@ -17,7 +17,7 @@ OUT = Path(__file__).parent.parent / "src" / "vdjrecombinationsim" / "data" / "g
 rng = random.Random(2024)
 
 CODONS = {}
-for codon, aa in DNA.CODON_TO_AMINO_ACIDS.items():
+for codon, aa in CODON_TO_AMINO_ACIDS.items():
     CODONS.setdefault(aa, []).append(codon)
 SENSE = [c for aa, cs in CODONS.items() if aa != "*" for c in cs]
 # Real IGHJ tail: ...W G Q G T L V T V S S + split G that completes the constant's first codon.
