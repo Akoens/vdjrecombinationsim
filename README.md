@@ -70,9 +70,34 @@ junctions → translate & check**. The box under the step bar explains in plain 
 current step does.
 
 - Hover any block, triangle, base or amino acid for a tooltip. The `?` icons explain each row.
-- **Space** pauses and resumes. **← / →** go one step back or forward. **H** opens the help window.
+- **Space** pauses and resumes. **← / →** go one step back or forward. **H** opens help, **S** settings.
 - Click a step in the bar to jump to it. Click an attempt in the log to view it again.
-- The window and the divider between the picture and the log can be resized.
+- The window and the divider between the picture and the log can be resized. The picture scrolls with
+  the mouse wheel when it doesn't fit.
+
+**Settings** (button or **S**) are saved between runs in `~/.config/vdjsim/settings.json`
+(`%APPDATA%\vdjsim\settings.json` on Windows):
+
+| Setting | Choices |
+| --- | --- |
+| Font size | 9–22 pt (default 13); the whole picture scales with it |
+| Theme | Dark, Light |
+| Colours | Standard, Colour-blind safe (Okabe-Ito palette) |
+| Tooltips | On, Off (the `?` icons always work) |
+| Animate | Every attempt, or functional only (the rest go straight to the log) |
+
+## When something goes wrong
+
+Problems stop the program with a one-line message instead of a crash, for example:
+
+- a bad option value: `--count must be a whole number of at least 1, got 'abc'`
+- a germline file that is missing, contains letters other than A, C, G and T, lacks V, D or J
+  segments, or breaks the 12/23 rule: `Could not read the germline: No J (5' 23-RSS) segment found…`
+- a germline that can never give a functional chain: the run stops after 10 000 failures in a row
+- `--visual` without a screen (e.g. over SSH): `Cannot open a window…`
+
+A settings file that is unreadable or edited by hand never stops the program: invalid values fall
+back to the defaults.
 
 ## How it works
 
@@ -98,6 +123,7 @@ src/vdjrecombinationsim/
 ├── recombination.py   one attempt: P/trim/N at the joins, assemble, translate, classify
 ├── simulator.py       repeat attempts until enough are functional
 ├── visual.py          tkinter window (only loaded with --visual)
+├── settings.py        window settings: defaults, themes, colour palettes, saving
 ├── data/germline.fasta  artificial heavy-chain locus: 5 V, 4 D, 3 J, constant region
 └── genetics/          DNA, Protein and Sequence classes, genetic code, RSS constants
 scripts/make_germline.py  regenerates data/germline.fasta

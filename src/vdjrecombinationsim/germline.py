@@ -12,7 +12,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from .genetics.constants import CONSTANT_AA, CONSTANT_START, HEPTAMER, NONAMER, SPACERS
+from .genetics.constants import CONSTANT_AA, CONSTANT_START, HEPTAMER, NONAMER, NUCLEOTIDES, SPACERS
 from .genetics.dna import DNA
 
 _SPACER = "|".join(f".{{{n}}}" for n in SPACERS)
@@ -51,6 +51,12 @@ def read_fasta(path: str | Path = DEFAULT_FASTA) -> str:
 
 def scan(dna: str) -> Germline:
     """The RAG step: locate every RSS and derive the V, D and J segments and the constant region."""
+    # Check the input before using it, so a bad file gives one clear message, not a crash later.
+    if not dna:
+        raise ValueError("The germline sequence is empty.")
+    invalid = set(dna) - NUCLEOTIDES
+    if invalid:
+        raise ValueError(f"The germline contains characters other than A, C, G and T: {' '.join(sorted(invalid))}")
     constant_at = dna.find(CONSTANT_START)
     if constant_at < 0:
         raise ValueError(f"Constant region start {CONSTANT_START} not found.")
@@ -87,6 +93,18 @@ def scan(dna: str) -> Germline:
     for kind, seq, rss5, rss3 in found:
         counts[kind] += 1
         segments.append(Segment(f"{kind}{counts[kind]}", kind, seq, rss5, rss3))
+
+    for kind, name in (("V", "V (3' 23-RSS)"), ("D", "D (12-RSS on both sides)"), ("J", "J (5' 23-RSS)")):
+        if not counts[kind]:
+            raise ValueError(f"No {name} segment found: every attempt needs one V, one D and one J.")
+    # Every V must be able to join every D, and every D every J (the 12/23 rule).
+    by_kind = {kind: [s for s in segments if s.kind == kind] for kind in "VDJ"}
+    for left_kind, right_kind in (("V", "D"), ("D", "J")):
+        for left in by_kind[left_kind]:
+            for right in by_kind[right_kind]:
+                if {left.rss3, right.rss5} != {12, 23}:
+                    raise ValueError(f"{left.name} ({left.rss3}-RSS) cannot join {right.name} ({right.rss5}-RSS): "
+                                     "the 12/23 rule needs one 12 and one 23 bp spacer.")
 
     constant = dna[constant_at:]
     frame = next((f for f in range(3) if DNA(constant).translate(f).sequence.startswith(CONSTANT_AA[:6])), None)

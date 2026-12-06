@@ -102,7 +102,8 @@ def classify(protein: str, vdj_length: int, constant_frame: int) -> str:
     if "*" in protein:
         return "stop codon"
     if not protein.endswith(CONSTANT_AA):
-        raise AssertionError("In-frame, stop-free protein does not end in the constant region; germline is broken.")
+        raise ValueError("An in-frame protein without stop codons does not end in the expected constant region "
+                         "amino acids: check the constant region of the germline.")
     return "functional"
 
 

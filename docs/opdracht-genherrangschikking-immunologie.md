@@ -1,3 +1,5 @@
+# Opdracht genherrangschikking
+
 Schrijf een python programma waarin je de genherrangschikking en immunologlobuline productie van het variabele deel van een heavy chain van een B-cel simuleert.
 
 Je gebruikt hiervoor het (artificiële) DNA van een somatische cel

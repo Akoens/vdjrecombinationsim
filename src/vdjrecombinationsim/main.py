@@ -59,7 +59,11 @@ def main(argv: list[str] | None = None) -> None:
     simulation = RecombinationSimulation(germline, seed=seed, count=count)
 
     if args["--visual"]:
-        from .visual import show  # tkinter is only imported when asked for
+        try:
+            from .visual import show  # tkinter is only imported when asked for
+        except ImportError as error:
+            raise SystemExit(f"--visual needs Tk, which this Python lacks ({error}). Use `uv run vdjsim --visual`, "
+                             "which uses a Python that includes Tk, or run without --visual.")
         show(simulation, delay=delay)
         return
 
@@ -69,6 +73,8 @@ def main(argv: list[str] | None = None) -> None:
             statuses[r.status] += 1
             print(describe(r))
         print(summary(statuses))
+    except (ValueError, RuntimeError) as error:  # the germline cannot produce valid rearrangements
+        raise SystemExit(f"The simulation stopped: {error}")
     except BrokenPipeError:
         # Output piped into e.g. `head` that stopped reading: exit quietly (recipe from the Python docs).
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())

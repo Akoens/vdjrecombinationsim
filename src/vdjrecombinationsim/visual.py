@@ -4,25 +4,26 @@ tkinter panel that animates each rearrangement of a RecombinationSimulation, ste
 Steps per attempt: RAG scan -> D-J join -> V-DJ join -> remove unused -> junctions -> protein.
 Every step has a plain-language explanation; "?" icons and hover tooltips explain each part.
 The panel only reads Rearrangement records: all biology lives in the core modules.
-The layout is computed from the window size on every redraw, so the window can be resized.
+
+Layout: every distance is designed for font size 11 and multiplied by `self.k` (chosen size / 11),
+and widths are computed from the window size on every redraw, so both font size and window scale.
+Font size, theme, colours and more are set in the Settings window (see settings.py).
 """
 from __future__ import annotations
 
 import tkinter as tk
 from collections import Counter
+from tkinter import font as tkfont
 
+from . import settings as settings_store
 from .genetics.constants import AMINO_ACIDS, CONSTANT_AA
 from .germline import Segment
 from .recombination import Junction, Rearrangement
 from .simulator import RecombinationSimulation
 
-BG, PANEL, FG, DIM, MUTED, ACCENT = "#1e1f29", "#2a2c3a", "#e6e6e6", "#4a4c5c", "#9a9cb0", "#5b9bd5"
-COLOURS = {"V": "#5b9bd5", "D": "#70c070", "J": "#e8c547", "C": "#9a9aa8",
-           "P": "#e57ec8", "N": "#f0645a", "T": "#6a6c7c"}
-RSS_COLOURS = {12: "#f0a040", 23: "#a070e0"}
-FONT, SMALL, BOLD = ("TkDefaultFont", 11), ("TkDefaultFont", 9), ("TkDefaultFont", 11, "bold")
-TITLE, MONO = ("TkDefaultFont", 15, "bold"), ("TkFixedFont", 11)
-MARGIN, LEFT = 20, 140  # rows start at LEFT; their labels sit between MARGIN and LEFT
+BLOCK_TEXT = "#1e1f29"  # labels on coloured blocks: dark on every theme
+MARGIN = 20
+BASE_SIZE = 11  # the font size the distances below were designed for
 
 NAMES = {"V": "Variable (V) segment", "D": "Diversity (D) segment", "J": "Joining (J) segment",
          "C": "Constant region", "P": "P nucleotides", "N": "N nucleotides", "T": "Trimmed (removed)"}
@@ -40,27 +41,27 @@ RSS_HELP = ("{n}-RSS: recombination signal sequence = heptamer CACAGTG + {n} bp 
 STEPS = (
     ("RAG scan",
      ("The RAG enzymes scan the germline DNA for recombination signal sequences (RSS, the triangles). "
-     "RSSs mark the gene segments: V segments have one after them, D segments on both sides, J segments "
-     "one before them. One V, one D and one J are picked at random (white outline).")),
+      "RSSs mark the gene segments: V segments have one after them, D segments on both sides, J segments "
+      "one before them. One V, one D and one J are picked at random (outlined).")),
     ("D-J join",
      ("Heavy chains join D to J first. RAG cuts next to the D's 12-RSS and the J's 23-RSS (the 12/23 rule "
-     "allows this pair). The DNA in between, including the RSSs and unused D and J segments, is looped "
-     "out and lost. The cut ends are joined, adding variation (step 5).")),
+      "allows this pair). The DNA in between, including the RSSs and unused D and J segments, is looped "
+      "out and lost. The cut ends are joined, adding variation (step 5).")),
     ("V-DJ join",
      ("Next a V joins the DJ: the V's 23-RSS pairs with the D's remaining 12-RSS. Everything between them "
-     "is deleted. A V can never join a J directly: both have a 23-RSS, and 23 cannot pair with 23.")),
+      "is deleted. A V can never join a J directly: both have a 23-RSS, and 23 cannot pair with 23.")),
     ("Remove unused",
      ("Transcription starts at the chosen V's ATG, so V segments upstream are not used. J segments after "
-     "the chosen J are spliced out of the RNA, so J sits directly against the constant region. Left: "
-     "V · D · J · C, with junction nucleotides (P, N) where the segments were joined.")),
+      "the chosen J are spliced out of the RNA, so J sits directly against the constant region. Left: "
+      "V · D · J · C, with junction nucleotides (P, N) where the segments were joined.")),
     ("Junctions",
-     ("A close-up of the two joins. At each cut end: P nucleotides (a mirror copy of the end) are added, then "
-     "an exonuclease trims bases (grey, struck out), then TdT adds random N nucleotides between the ends. "
-     "These random edits make every receptor unique. Ticks mark codon starts in the reading frame.")),
+     ("A close-up of the two joins. At each cut end: P nucleotides (a mirror copy of the end) are added, "
+      "then an exonuclease trims bases (grey, struck out), then TdT adds random N nucleotides between the "
+      "ends. These random edits make every receptor unique. Ticks mark codon starts in the reading frame.")),
     ("Translate & check",
      ("The DNA is read in codons of three, starting at the ATG. The chain is functional if J stays in the "
-     "same reading frame as V, there is no stop codon (*), and the protein ends in the constant region. "
-     "About 2 in 3 attempts shift the frame.")),
+      "same reading frame as V, there is no stop codon (*), and the protein ends in the constant region. "
+      "About 2 in 3 attempts shift the frame.")),
 )
 ROW_HELP = {
     "Germline": "The heavy-chain locus as inherited, before recombination: 5 V, 4 D, 3 J segments and the "
@@ -72,8 +73,16 @@ ROW_HELP = {
                  "see where it came from.",
     "Protein": "The translated protein. Hover an amino acid for its name.",
 }
-CONTROLS = ("Space: pause/resume   ← →: previous/next step   H: help\n"
-            "Click a step in the bar to jump to it. Click an attempt in the log to view it again.")
+CONTROLS = ("Space: pause/resume   ← →: previous/next step   H: help   S: settings\n"
+            "Click a step in the bar to jump to it. Click an attempt in the log to view it again.\n"
+            "Scroll with the mouse wheel when the window is smaller than the picture.")
+ROW_LABELS = ("Germline", "After V-DJ", "Rearranged", "Junctions", "Protein")
+
+
+def darken(colour: str, factor: float = 0.6) -> str:
+    """A darker shade of a #rrggbb colour, so light colours stay readable as text on a light theme."""
+    r, g, b = (int(colour[i:i + 2], 16) for i in (1, 3, 5))
+    return f"#{int(r * factor):02x}{int(g * factor):02x}{int(b * factor):02x}"
 
 
 class Panel:
@@ -86,40 +95,69 @@ class Panel:
         self.step = 0
         self.done = False
         self.paused = False
+        self.error: str | None = None      # set when the simulation itself fails
         self.statuses: Counter = Counter()
         self.history: dict[int, Rearrangement] = {}
         self.log_attempts: list[int] = []  # attempt number per log line, newest first
         self.tips: dict[int, str] = {}     # canvas item id -> tooltip text
-        self.width, self.height = 900, 560
+        self.roles: dict[tk.Misc, str] = {}  # widget -> style role, so a theme change can restyle all
+        self.settings_window: tk.Toplevel | None = None
+        self.help_text: tk.Text | None = None
+        self.width, self.height, self.left = 900.0, 600.0, 140.0
+
+        self.settings = settings_store.load()
+        family = tkfont.nametofont("TkDefaultFont").actual("family")
+        mono = tkfont.nametofont("TkFixedFont").actual("family")
+        # Named fonts: changing their size later updates every widget and canvas item that uses them.
+        self.fonts = {
+            "normal": tkfont.Font(root, family=family),
+            "small": tkfont.Font(root, family=family),
+            "bold": tkfont.Font(root, family=family, weight="bold"),
+            "title": tkfont.Font(root, family=family, weight="bold"),
+            "mono": tkfont.Font(root, family=mono),
+            "junction": tkfont.Font(root, family=mono),  # shrinks when the junction doesn't fit
+        }
+        self.k = 1.0
+        self.theme = settings_store.THEMES[self.settings["theme"]]
+        self.palette = settings_store.PALETTES[self.settings["palette"]]
 
         root.title("V(D)J recombination: B-cell heavy chain")
-        root.configure(bg=BG)
-        root.minsize(980, 700)
+        root.minsize(820, 560)
+        self.register(root, "bg")
 
-        bar = tk.Frame(root, bg=BG)
-        bar.pack(side="bottom", fill="x", padx=10, pady=6)
-        self.pause_button = tk.Button(bar, text="Pause", width=8, command=self.toggle_pause)
+        bar = self.register(tk.Frame(root), "bg")
+        bar.pack(side="bottom", fill="x", padx=10, pady=8)
+        self.pause_button = self.button(bar, "Pause", self.toggle_pause)
         self.pause_button.pack(side="left")
-        tk.Button(bar, text="◀ Back", width=8, command=self.back).pack(side="left", padx=(6, 0))
-        tk.Button(bar, text="Step ▶", width=8, command=self.step_forward).pack(side="left", padx=6)
-        tk.Label(bar, text="speed (ms per step)", bg=BG, fg=FG).pack(side="left", padx=(20, 4))
-        self.speed = tk.Scale(bar, from_=10, to=3000, orient="horizontal", length=260,
-                              bg=BG, fg=FG, highlightthickness=0)
+        self.button(bar, "Back", self.back).pack(side="left", padx=(6, 0))
+        self.button(bar, "Step", self.step_forward).pack(side="left", padx=6)
+        self.register(tk.Label(bar, text="Speed"), "label").pack(side="left", padx=(20, 6))
+        # showvalue=False: the scale's own value label would share the slider's colour; a separate label reads better.
+        self.speed = self.register(tk.Scale(bar, from_=10, to=3000, orient="horizontal", length=240,
+                                            showvalue=False, command=lambda v: speed_label.configure(
+                                                text=f"{int(float(v))} ms per step")), "scale")
+        speed_label = self.register(tk.Label(bar, width=16, anchor="w"), "label")
         self.speed.set(delay)
         self.speed.pack(side="left")
-        tk.Button(bar, text="? Help", width=8, command=self.open_help).pack(side="right")
+        speed_label.pack(side="left", padx=6)
+        self.button(bar, "Help", self.open_help).pack(side="right")
+        self.button(bar, "Settings", self.open_settings).pack(side="right", padx=6)
 
-        # The canvas and the attempt log share the window; drag the divider to resize them.
-        panes = tk.PanedWindow(root, orient="vertical", bg=DIM, sashwidth=5, bd=0)
+        # The picture and the attempt log share the window; drag the divider to resize them.
+        panes = self.register(tk.PanedWindow(root, orient="vertical", sashwidth=5, bd=0), "divider")
         panes.pack(side="top", fill="both", expand=True)
-        self.canvas = tk.Canvas(panes, bg=BG, highlightthickness=0, height=640)
-        log_frame = tk.Frame(panes, bg=BG)
-        tk.Label(log_frame, text="Attempts (click one to view it again)", bg=BG, fg=MUTED,
-                 anchor="w").pack(fill="x", padx=10)
-        self.log = tk.Listbox(log_frame, height=6, bg="#15161e", fg=FG, font=MONO, highlightthickness=0,
-                              selectbackground=DIM, activestyle="none")
-        self.log.pack(fill="both", expand=True, padx=10)
-        panes.add(self.canvas, stretch="always", minsize=600)
+        view = self.register(tk.Frame(panes), "bg")
+        self.canvas = self.register(tk.Canvas(view, highlightthickness=0, height=640), "canvas")
+        scrollbar = self.register(tk.Scrollbar(view, orient="vertical", command=self.canvas.yview), "scroll")
+        self.canvas.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        self.canvas.pack(side="left", fill="both", expand=True)
+        log_frame = self.register(tk.Frame(panes), "bg")
+        self.register(tk.Label(log_frame, text="Attempts (click one to view it again)", anchor="w"),
+                      "muted").pack(fill="x", padx=10, pady=(4, 2))
+        self.log = self.register(tk.Listbox(log_frame, height=6, activestyle="none"), "log")
+        self.log.pack(fill="both", expand=True, padx=10, pady=(0, 4))
+        panes.add(view, stretch="always", minsize=300)
         panes.add(log_frame, stretch="never", minsize=80)
 
         c = self.canvas
@@ -129,13 +167,94 @@ class Panel:
         for i in range(len(STEPS)):
             c.tag_bind(f"step{i}", "<Button-1>", lambda _e, i=i: self.goto(i))
         c.bind("<Configure>", lambda _e: self.draw())
+        # Mouse wheel: Windows and macOS send <MouseWheel>, X11 sends buttons 4 and 5.
+        c.bind("<MouseWheel>", lambda e: c.yview_scroll(-1 if e.delta > 0 else 1, "units"))
+        c.bind("<Button-4>", lambda _e: c.yview_scroll(-1, "units"))
+        c.bind("<Button-5>", lambda _e: c.yview_scroll(1, "units"))
         root.bind("<space>", lambda _e: self.toggle_pause())
         root.bind("<Right>", lambda _e: self.step_forward())
         root.bind("<Left>", lambda _e: self.back())
         root.bind("h", lambda _e: self.open_help())
+        root.bind("s", lambda _e: self.open_settings())
         self.log.bind("<<ListboxSelect>>", self.revisit)
 
+        self.apply_settings()
         self.tick()
+
+    # --- styling -----------------------------------------------------------------------------
+    def register(self, widget, role: str):
+        """Remember a widget's style role and style it now; apply_settings restyles it later."""
+        self.roles[widget] = role
+        self.style(widget)
+        return widget
+
+    def style(self, widget: tk.Misc) -> None:
+        t, f = self.theme, self.fonts
+        options = {
+            "bg": {"bg": t["bg"]},
+            "canvas": {"bg": t["bg"]},
+            "label": {"bg": t["bg"], "fg": t["fg"], "font": f["normal"]},
+            "heading": {"bg": t["bg"], "fg": t["fg"], "font": f["bold"]},
+            "muted": {"bg": t["bg"], "fg": t["muted"], "font": f["small"]},
+            "button": {"bg": t["panel"], "fg": t["fg"], "font": f["normal"]},
+            "button-on": {"bg": t["accent"], "fg": t["bg"], "font": f["bold"]},
+            "button-off": {"bg": t["bg"], "fg": t["dim"], "font": f["normal"]},
+            # A Scale draws its slider in the "bg" colour.
+            "scale": {"bg": t["accent"], "troughcolor": t["panel"], "activebackground": t["fg"],
+                      "highlightthickness": 0, "bd": 0, "sliderrelief": "flat", "width": int(14 * self.k),
+                      "sliderlength": int(22 * self.k)},
+            "scroll": {"bg": t["panel"], "troughcolor": t["bg"], "activebackground": t["dim"],
+                       "highlightthickness": 0, "bd": 0},
+            "log": {"bg": t["log"], "fg": t["fg"], "selectbackground": t["dim"], "selectforeground": t["fg"],
+                    "font": f["mono"], "highlightthickness": 0, "bd": 0},
+            "divider": {"bg": t["dim"]},
+            "text": {"bg": t["panel"], "fg": t["fg"], "font": f["normal"], "highlightthickness": 0, "bd": 0},
+        }[self.roles[widget]]
+        widget.configure(**options)
+
+    def set_role(self, widget: tk.Misc, role: str) -> None:
+        self.roles[widget] = role
+        self.style(widget)
+
+    def button(self, parent: tk.Misc, text: str, command) -> tk.Label:
+        """A flat, themed button. Built from a Label because macOS ignores tk.Button colours."""
+        b = tk.Label(parent, text=text, padx=12, pady=5, cursor="hand2")
+        self.register(b, "button")
+        b.bind("<Button-1>", lambda _e: self.roles[b] != "button-off" and command())
+        b.bind("<Enter>", lambda _e: self.roles[b] == "button" and b.configure(bg=self.theme["dim"]))
+        b.bind("<Leave>", lambda _e: self.style(b))
+        return b
+
+    def ink(self, colour: str) -> str:
+        """A palette colour used as text on the background: darkened on the light theme."""
+        return darken(colour) if self.settings["theme"] == "light" else colour
+
+    def apply_settings(self) -> None:
+        """Apply font size, theme and colours to every widget, then redraw."""
+        s = self.settings
+        self.theme = settings_store.THEMES[s["theme"]]
+        self.palette = settings_store.PALETTES[s["palette"]]
+        size = s["font_size"]
+        self.k = size / BASE_SIZE
+        for name, font_size in (("normal", size), ("small", max(8, size - 2)), ("bold", size),
+                                ("title", size + 4), ("mono", size), ("junction", size)):
+            self.fonts[name].configure(size=font_size)
+        self.roles = {w: role for w, role in self.roles.items() if w.winfo_exists()}  # drop closed windows
+        for widget in self.roles:
+            self.style(widget)
+        for line, attempt in enumerate(self.log_attempts):
+            good = self.history[attempt].functional
+            self.log.itemconfigure(line, fg=self.theme["good"] if good else self.theme["bad"])
+        if self.settings_window is not None and self.settings_window.winfo_exists():
+            self.fill_settings()
+        if self.help_text is not None and self.help_text.winfo_exists():
+            self.fill_help()
+        self.draw()
+
+    def change(self, key: str, value: object) -> None:
+        self.settings[key] = value
+        settings_store.save(self.settings)
+        self.apply_settings()
 
     # --- control -----------------------------------------------------------------------------
     def tick(self) -> None:
@@ -144,25 +263,40 @@ class Panel:
         self.root.after(int(self.speed.get()), self.tick)
 
     def toggle_pause(self, paused: bool | None = None) -> None:
-        if self.done:
+        if self.done or self.error:
             return
         self.paused = (not self.paused) if paused is None else paused
         self.pause_button.configure(text="Resume" if self.paused else "Pause")
 
+    def stop(self, label: str) -> None:
+        self.toggle_pause(True)
+        self.paused = True
+        self.pause_button.configure(text=label)
+        self.set_role(self.pause_button, "button-off")
+
     def advance(self) -> None:
         """Next step of this attempt, or the next attempt after its last step."""
+        if self.error:
+            return
         if self.current is not None and self.step < len(STEPS) - 1:
             self.step += 1
         elif not self.done:
             if self.current is not None:
                 self.record(self.current)
             try:
-                self.current = next(self.attempts)
+                upcoming = next(self.attempts)
+                # "Functional only": log non-functional attempts without animating them.
+                while self.settings["animate"] == "functional" and not upcoming.functional:
+                    self.record(upcoming)
+                    upcoming = next(self.attempts)
             except StopIteration:
-                self.toggle_pause(True)
+                self.stop("Done")
                 self.done = True
-                self.pause_button.configure(state="disabled")
+            except (ValueError, RuntimeError) as error:  # e.g. a germline that can never work
+                self.stop("Stopped")
+                self.error = str(error)
             else:
+                self.current = upcoming
                 self.step = 0
         self.draw()
 
@@ -186,9 +320,8 @@ class Panel:
         self.history[r.attempt] = r
         self.statuses[r.status] += 1
         self.log_attempts.insert(0, r.attempt)
-        mark = "✔" if r.functional else "✘"
-        self.log.insert(0, f"{mark} #{r.attempt:<4} {r.v.name}-{r.d.name}-{r.j.name}  {r.status:<11} {r.protein[:90]}")
-        self.log.itemconfigure(0, fg=COLOURS["D"] if r.functional else COLOURS["N"])
+        self.log.insert(0, f"#{r.attempt:<4} {r.v.name}-{r.d.name}-{r.j.name}  {r.status:<11} {r.protein[:90]}")
+        self.log.itemconfigure(0, fg=self.theme["good"] if r.functional else self.theme["bad"])
 
     def revisit(self, _event: tk.Event) -> None:
         selection = self.log.curselection()
@@ -201,13 +334,88 @@ class Panel:
         self.step = len(STEPS) - 1
         self.draw()
 
+    # --- settings and help windows -------------------------------------------------------------
+    def open_settings(self) -> None:
+        if self.settings_window is not None and self.settings_window.winfo_exists():
+            self.settings_window.lift()
+            return
+        window = self.register(tk.Toplevel(self.root), "bg")
+        window.title("Settings")
+        window.resizable(False, False)
+        self.settings_window = window
+        self.settings_body = self.register(tk.Frame(window), "bg")
+        self.settings_body.pack(padx=18, pady=14)
+        self.fill_settings()
+
+    def fill_settings(self) -> None:
+        """(Re)build the settings window, so it always shows the current choices."""
+        body, s = self.settings_body, self.settings
+        for child in body.winfo_children():
+            child.destroy()
+
+        def row(index: int, title: str, hint: str) -> tk.Frame:
+            self.register(tk.Label(body, text=title), "heading").grid(row=2 * index, column=0, sticky="w",
+                                                                      padx=(0, 18), pady=(8, 0))
+            controls = self.register(tk.Frame(body), "bg")
+            controls.grid(row=2 * index, column=1, sticky="w", pady=(8, 0))
+            self.register(tk.Label(body, text=hint, anchor="w", justify="left"), "muted").grid(
+                row=2 * index + 1, column=1, sticky="w")
+            return controls
+
+        def choice(controls: tk.Frame, key: str, options: list[tuple[object, str]]) -> None:
+            for value, label in options:
+                b = self.button(controls, label, lambda v=value: self.change(key, v))
+                if s[key] == value:
+                    self.set_role(b, "button-on")
+                b.pack(side="left", padx=(0, 4))
+
+        sizes = settings_store.FONT_SIZES
+        controls = row(0, "Font size", "Text size everywhere; the picture scales with it.")
+        smaller = self.button(controls, "A−", lambda: self.change("font_size", s["font_size"] - 1))
+        smaller.pack(side="left")
+        self.register(tk.Label(controls, text=f"{s['font_size']} pt", width=6), "label").pack(side="left")
+        larger = self.button(controls, "A+", lambda: self.change("font_size", s["font_size"] + 1))
+        larger.pack(side="left")
+        if s["font_size"] <= sizes[0]:
+            self.set_role(smaller, "button-off")
+        if s["font_size"] >= sizes[-1]:
+            self.set_role(larger, "button-off")
+
+        choice(row(1, "Theme", "Dark or light background."), "theme", [("dark", "Dark"), ("light", "Light")])
+        choice(row(2, "Colours", "Colour-blind safe uses the Okabe-Ito palette."), "palette",
+               [("standard", "Standard"), ("colour-blind safe", "Colour-blind safe")])
+        choice(row(3, "Tooltips", "Hover details. The ? icons always work."), "tooltips",
+               [(True, "On"), (False, "Off")])
+        choice(row(4, "Animate", "Functional only: other attempts go straight to the log."), "animate",
+               [("all", "Every attempt"), ("functional", "Functional only")])
+
+        footer = self.register(tk.Frame(body), "bg")
+        footer.grid(row=10, column=0, columnspan=2, sticky="we", pady=(16, 0))
+        self.button(footer, "Reset to defaults", self.reset_settings).pack(side="left")
+        self.register(tk.Label(footer, text=f"Saved in {settings_store.path()}"), "muted").pack(side="left", padx=12)
+
+    def reset_settings(self) -> None:
+        self.settings = dict(settings_store.DEFAULTS)
+        settings_store.save(self.settings)
+        self.apply_settings()
+
     def open_help(self) -> None:
-        window = tk.Toplevel(self.root, bg=BG)
+        if self.help_text is not None and self.help_text.winfo_exists():
+            self.help_text.winfo_toplevel().lift()
+            return
+        window = self.register(tk.Toplevel(self.root), "bg")
         window.title("How to read this panel")
-        text = tk.Text(window, wrap="word", width=90, height=34, bg=PANEL, fg=FG, font=FONT,
-                       padx=14, pady=10, relief="flat")
-        text.tag_configure("h", font=TITLE, spacing3=6, spacing1=10)
-        text.tag_configure("b", font=BOLD)
+        self.help_text = self.register(tk.Text(window, wrap="word", width=90, height=34, padx=14, pady=10), "text")
+        self.help_text.pack(fill="both", expand=True)
+        self.fill_help()
+
+    def fill_help(self) -> None:
+        text = self.help_text
+        assert text is not None
+        text.configure(state="normal")
+        text.delete("1.0", "end")
+        text.tag_configure("h", font=self.fonts["title"], spacing3=6, spacing1=10)
+        text.tag_configure("b", font=self.fonts["bold"])
         text.insert("end", "What is simulated\n", "h")
         text.insert("end", "A developing B cell builds the variable part of its antibody heavy chain by cutting "
                            "and joining one V, one D and one J gene segment (V(D)J recombination). Random edits at "
@@ -219,17 +427,16 @@ class Panel:
             text.insert("end", explanation + "\n\n")
         text.insert("end", "Colours\n", "h")
         for kind, name in NAMES.items():
-            text.tag_configure(kind, foreground=COLOURS[kind], font=BOLD)
-            text.insert("end", f"■ {name}", kind)
+            text.tag_configure(kind, foreground=self.ink(self.palette[kind]), font=self.fonts["bold"])
+            text.insert("end", name, kind)
             text.insert("end", f"  {KIND_HELP.get(kind, '')}\n")
-        for spacer, colour in RSS_COLOURS.items():
-            text.tag_configure(f"rss{spacer}", foreground=colour, font=BOLD)
-            text.insert("end", f"▶ {spacer}-RSS", f"rss{spacer}")
+        for spacer in (12, 23):
+            text.tag_configure(f"rss{spacer}", foreground=self.ink(self.palette[spacer]), font=self.fonts["bold"])
+            text.insert("end", f"{spacer}-RSS", f"rss{spacer}")
             text.insert("end", "  " + RSS_HELP.format(n=spacer) + "\n")
         text.insert("end", "Controls\n", "h")
         text.insert("end", CONTROLS + "\n")
         text.configure(state="disabled")
-        text.pack(fill="both", expand=True)
 
     # --- tooltips ----------------------------------------------------------------------------
     def hover(self, item: int, text: str) -> int:
@@ -242,92 +449,128 @@ class Panel:
         c = self.canvas
         c.delete("tip")
         under = c.find_withtag("current")
-        text = self.tips.get(under[0]) if under else None
-        if not text:
+        if not under or under[0] not in self.tips:
             return
-        # Offset from the pointer, so the tooltip never sits under it (that would fire <Leave>).
-        label = c.create_text(event.x + 16, event.y + 16, anchor="nw", text=text, width=340,
-                              fill=FG, font=FONT, tags="tip")
+        if not self.settings["tooltips"] and "help" not in c.gettags(under[0]):
+            return
+        # Canvas coordinates (the canvas may be scrolled), offset from the pointer so the tooltip
+        # never sits under it: that would fire <Leave> and make it flicker.
+        x, y = c.canvasx(event.x) + 16, c.canvasy(event.y) + 16
+        label = c.create_text(x, y, anchor="nw", text=self.tips[under[0]], width=340 * self.k,
+                              fill=self.theme["fg"], font=self.fonts["normal"], tags="tip")
         x0, y0, x1, y1 = c.bbox(label)
-        dx = min(0, c.winfo_width() - 10 - x1)  # keep it inside the window on the right
-        dy = -(y1 - y0) - 40 if y1 > c.winfo_height() - 10 else 0  # flip above the pointer near the bottom
+        dx = min(0.0, c.canvasx(c.winfo_width()) - 10 - x1)  # keep it inside the window on the right
+        dy = -(y1 - y0) - 40 if y1 > c.canvasy(c.winfo_height()) - 10 else 0  # flip above near the bottom
         c.move(label, dx, dy)
         x0, y0, x1, y1 = c.bbox(label)
-        box = c.create_rectangle(x0 - 8, y0 - 6, x1 + 8, y1 + 6, fill=PANEL, outline=MUTED, tags="tip")
+        box = c.create_rectangle(x0 - 8, y0 - 6, x1 + 8, y1 + 6, fill=self.theme["panel"],
+                                 outline=self.theme["muted"], tags="tip")
         c.tag_lower(box, label)
 
     def help_icon(self, x: float, y: float, text: str) -> None:
-        c = self.canvas
-        self.hover(c.create_oval(x - 8, y - 8, x + 8, y + 8, outline=MUTED, fill=BG), text)
-        self.hover(c.create_text(x, y, text="?", fill=MUTED, font=SMALL), text)
+        c, r = self.canvas, 8 * self.k
+        for item in (c.create_oval(x - r, y - r, x + r, y + r, outline=self.theme["muted"], fill=self.theme["bg"],
+                                   tags="help"),
+                     c.create_text(x, y, text="?", fill=self.theme["muted"], font=self.fonts["small"], tags="help")):
+            self.hover(item, text)
 
     def row_label(self, y: float, name: str, help_key: str) -> None:
-        self.canvas.create_text(MARGIN, y, anchor="w", text=name, fill=FG, font=BOLD)
-        self.help_icon(LEFT - 18, y, ROW_HELP[help_key])
+        self.canvas.create_text(MARGIN, y, anchor="w", text=name, fill=self.theme["fg"], font=self.fonts["bold"])
+        self.help_icon(self.left - 18 * self.k, y, ROW_HELP[help_key])
+
+    def caption(self, y: float, text: str) -> None:
+        self.canvas.create_text(self.left, y, anchor="w", fill=self.theme["muted"], font=self.fonts["small"],
+                                text=text)
 
     # --- drawing -----------------------------------------------------------------------------
     def draw(self) -> None:
-        """Redraw everything for the current attempt and step (also on every window resize)."""
-        if self.current is None:
-            return
-        c, r = self.canvas, self.current
+        """Redraw everything for the current attempt and step (also on resize and settings changes)."""
+        c, k = self.canvas, self.k
         c.delete("all")
         self.tips.clear()
-        self.width = max(c.winfo_width(), 900)
-        self.height = max(c.winfo_height(), 560)
+        self.width = max(c.winfo_width(), 600)
+        self.height = c.winfo_height()
+        # Row labels sit between MARGIN and self.left; leave room for the widest one and a "?" icon.
+        self.left = max(self.fonts["bold"].measure(label) for label in ROW_LABELS) + MARGIN + 36 * k
 
-        self.draw_header(r)
-        y = self.draw_steps(52)
-        y = self.draw_explanation(y + 12)
-        y = self.draw_germline(r, y + 30)
-        y = self.draw_joined(r, y + 34)
-        if self.step >= 3:
-            y = self.draw_rearranged(r, y + 34)
-        if self.step >= 4:
-            y = self.draw_junction(r, y + 40)
-        if self.step >= 5:
-            self.draw_protein(r, y + 34)
-        self.draw_legend(self.height - 22)
+        y = 0.0
+        r = self.current
+        if r is not None:
+            y = self.draw_header(r)
+            y = self.draw_steps(y + 14 * k)
+            y = self.draw_explanation(y + 12 * k)
+            y = self.draw_germline(r, y + 34 * k)
+            if self.step >= 1:
+                y = self.draw_joined(r, y + 38 * k)
+            if self.step >= 3:
+                y = self.draw_rearranged(r, y + 38 * k)
+            if self.step >= 4:
+                y = self.draw_junction(r, y + 44 * k)
+            if self.step >= 5:
+                y = self.draw_protein(r, y + 38 * k)
+        if self.error:
+            y = self.draw_error(y + 30 * k)
+        if r is not None:
+            y = self.draw_legend(max(y + 40 * k, self.height - 22 * k))
+        c.configure(scrollregion=(0, 0, self.width, max(y + 16 * k, self.height)))
 
-    def draw_header(self, r: Rearrangement) -> None:
-        c = self.canvas
-        c.create_text(MARGIN, 22, anchor="w", fill=FG, font=TITLE,
-                      text=f"Attempt #{r.attempt}    {r.v.name} · {r.d.name} · {r.j.name}")
+    def draw_error(self, y: float) -> float:
+        text = self.canvas.create_text(
+            MARGIN, y, anchor="nw", width=self.width - 2 * MARGIN, fill=self.theme["bad"], font=self.fonts["bold"],
+            text=f"The simulation stopped: {self.error}")
+        return self.canvas.bbox(text)[3]
+
+    def draw_header(self, r: Rearrangement) -> float:
+        c, k, t = self.canvas, self.k, self.theme
+        y = 22 * k
+        title = c.create_text(MARGIN, y, anchor="w", fill=t["fg"], font=self.fonts["title"],
+                              text=f"Attempt #{r.attempt}    {r.v.name} · {r.d.name} · {r.j.name}")
         total = sum(self.statuses.values())
-        done = "   ✔ Done" if self.done else ""
-        c.create_text(self.width - MARGIN, 22, anchor="e", fill=COLOURS["D"] if self.done else FG, font=FONT,
-                      text=f"functional {self.statuses['functional']}/{self.simulation.count}    attempts {total}"
-                           f"    frameshift {self.statuses['frameshift']}    stop codon "
-                           f"{self.statuses['stop codon']}{done}")
+        done = "    Done" if self.done else ""
+        counters = (f"functional {self.statuses['functional']}/{self.simulation.count}    attempts {total}    "
+                    f"frameshift {self.statuses['frameshift']}    stop codon {self.statuses['stop codon']}{done}")
+        fits = c.bbox(title)[2] + 40 + self.fonts["normal"].measure(counters) < self.width - MARGIN
+        if fits:  # counters on the right of the title, otherwise on their own line below it
+            c.create_text(self.width - MARGIN, y, anchor="e", text=counters, font=self.fonts["normal"],
+                          fill=t["good"] if self.done else t["fg"])
+            return c.bbox(title)[3]
+        line = c.create_text(MARGIN, c.bbox(title)[3] + 12 * k, anchor="w", text=counters, font=self.fonts["normal"],
+                             fill=t["good"] if self.done else t["fg"])
+        return c.bbox(line)[3]
 
     def draw_steps(self, y: float) -> float:
         """The step bar: one clickable pill per step, the current one highlighted."""
-        c = self.canvas
-        gap = 18
+        c, k, t = self.canvas, self.k, self.theme
+        gap, h = 18 * k, 32 * k
         w = (self.width - 2 * MARGIN - gap * (len(STEPS) - 1)) / len(STEPS)
         for i, (title, explanation) in enumerate(STEPS):
             x = MARGIN + i * (w + gap)
             now, past = i == self.step, i < self.step
+            font = self.fonts["bold"] if now else self.fonts["normal"]
+            text = f"{i + 1}  {title}"
+            if font.measure(text) > w - 10:  # too narrow for the title: number only (title is in the tooltip)
+                text = str(i + 1)
             tags = (f"step{i}",)
-            box = c.create_rectangle(x, y, x + w, y + 30, fill=ACCENT if now else PANEL if past else BG,
-                                     outline=ACCENT if now or past else DIM, tags=tags)
-            label = c.create_text(x + w / 2, y + 15, text=f"{i + 1}  {title}", tags=tags,
-                                  fill=BG if now else FG if past else MUTED, font=BOLD if now else FONT)
+            box = c.create_rectangle(x, y, x + w, y + h, fill=t["accent"] if now else t["panel"] if past else t["bg"],
+                                     outline=t["accent"] if now or past else t["dim"], tags=tags)
+            label = c.create_text(x + w / 2, y + h / 2, text=text, tags=tags, font=font,
+                                  fill=t["bg"] if now else t["fg"] if past else t["muted"])
             for item in (box, label):
-                self.hover(item, f"{explanation}\n\n(click to show this step)")
+                self.hover(item, f"{i + 1}. {title}: {explanation}\n\n(click to show this step)")
             if i:
-                c.create_text(x - gap / 2, y + 15, text="›", fill=MUTED, font=TITLE)
-        return y + 30
+                c.create_text(x - gap / 2, y + h / 2, text="›", fill=t["muted"], font=self.fonts["title"])
+        return y + h
 
     def draw_explanation(self, y: float) -> float:
         """The box that explains, in plain words, what the current step does."""
-        c = self.canvas
+        c, k = self.canvas, self.k
         title, explanation = STEPS[self.step]
-        text = c.create_text(MARGIN + 14, y + 10, anchor="nw", width=self.width - 2 * MARGIN - 28,
+        text = c.create_text(MARGIN + 14 * k, y + 10 * k, anchor="nw", width=self.width - 2 * MARGIN - 28 * k,
                              text=f"Step {self.step + 1} of {len(STEPS)}: {title}\n{explanation}",
-                             fill=FG, font=FONT)
-        bottom = c.bbox(text)[3] + 10
-        c.tag_lower(c.create_rectangle(MARGIN, y, self.width - MARGIN, bottom, fill=PANEL, outline=""), text)
+                             fill=self.theme["fg"], font=self.fonts["normal"])
+        bottom = c.bbox(text)[3] + 10 * k
+        c.tag_lower(c.create_rectangle(MARGIN, y, self.width - MARGIN, bottom, fill=self.theme["panel"], outline=""),
+                    text)
         return bottom
 
     def draw_blocks(self, y: float, items: list[tuple]) -> None:
@@ -336,34 +579,33 @@ class Panel:
         Items: ("block", label, colour, weight, outlined, tip) | ("rss", spacer, pointing_right) |
                ("gap", px) | ("joint",)
         """
-        c = self.canvas
-        fixed = {"rss": 13, "joint": 10}
+        c, k = self.canvas, self.k
+        fixed = {"rss": 13 * k, "joint": 10 * k}
         fixed_px = sum(item[1] if item[0] == "gap" else fixed.get(item[0], 0) for item in items)
         weight = sum(item[3] for item in items if item[0] == "block")
-        scale = (self.width - LEFT - MARGIN - fixed_px) / weight  # px per unit of block weight
-        x, top, bottom = LEFT, y - 15, y + 15
+        scale = max(0.1, self.width - self.left - MARGIN - fixed_px) / weight  # px per unit of block weight
+        x, top, bottom = self.left, y - 15 * k, y + 15 * k
         for item in items:
             if item[0] == "block":
                 _, label, colour, w, outlined, tip = item
                 w *= scale
-                self.hover(c.create_rectangle(x, top, x + w, bottom, fill=colour,
-                                              outline=FG if outlined else BG, width=2 if outlined else 1), tip)
-                if w > 8 * len(label):
-                    self.hover(c.create_text(x + w / 2, y, text=label, fill=BG, font=FONT), tip)
+                self.hover(c.create_rectangle(x, top, x + w, bottom, fill=colour, width=2 if outlined else 1,
+                                              outline=self.theme["fg"] if outlined else self.theme["bg"]), tip)
+                if w > self.fonts["normal"].measure(label) + 6:
+                    self.hover(c.create_text(x + w / 2, y, text=label, fill=BLOCK_TEXT, font=self.fonts["normal"]), tip)
                 x += w
             elif item[0] == "rss":
                 _, spacer, right = item
-                if right:
-                    points = (x + 2, y - 8, x + 11, y, x + 2, y + 8)
-                else:
-                    points = (x + 11, y - 8, x + 2, y, x + 11, y + 8)
-                self.hover(c.create_polygon(*points, fill=RSS_COLOURS[spacer]), RSS_HELP.format(n=spacer))
+                a, b, h = x + 2 * k, x + 11 * k, 8 * k  # triangle pointing away from its segment
+                points = (a, y - h, b, y, a, y + h) if right else (b, y - h, a, y, b, y + h)
+                self.hover(c.create_polygon(*points, fill=self.palette[spacer]), RSS_HELP.format(n=spacer))
                 x += fixed["rss"]
             elif item[0] == "gap":
                 x += item[1]
             else:  # a join: the two cut ends were fused here
-                self.hover(c.create_line(x + 5, top - 6, x + 5, bottom + 6, fill=COLOURS["N"], width=3),
-                           "Join: the two cut ends were fused here, with P and N nucleotides in between.")
+                self.hover(c.create_line(x + 5 * k, top - 6 * k, x + 5 * k, bottom + 6 * k, fill=self.palette["N"],
+                                         width=3), "Join: the two cut ends were fused here, with P and N "
+                                                   "nucleotides in between.")
                 x += fixed["joint"]
 
     def segment_tip(self, seg: Segment, chosen: bool) -> str:
@@ -383,27 +625,24 @@ class Panel:
         for seg in segments:
             if seg.rss5 and seg.name not in cut5:
                 items.append(("rss", seg.rss5, False))
-            items.append(("block", seg.name, COLOURS[seg.kind], weights[seg.kind], seg.name in chosen,
+            items.append(("block", seg.name, self.palette[seg.kind], weights[seg.kind], seg.name in chosen,
                           self.segment_tip(seg, seg.name in chosen)))
             if seg.rss3 and seg.name not in cut3:
                 items.append(("rss", seg.rss3, True))
-            items.append(("gap", 4 if seg.kind == "J" else 12))
+            items.append(("gap", (4 if seg.kind == "J" else 12) * self.k))
         return items
 
-    @staticmethod
-    def constant_item() -> tuple:
-        return "block", "C", COLOURS["C"], 8, False, KIND_HELP["C"]
+    def constant_item(self) -> tuple:
+        return "block", "C", self.palette["C"], 8, False, KIND_HELP["C"]
 
     def draw_germline(self, r: Rearrangement, y: float) -> float:
         self.row_label(y, "Germline", "Germline")
         chosen = {r.v.name, r.d.name, r.j.name}
         self.draw_blocks(y, self.segment_items(list(self.germline.segments), chosen) + [self.constant_item()])
-        return y + 15
+        return y + 15 * self.k
 
     def draw_joined(self, r: Rearrangement, y: float) -> float:
         """The chromosome after the joins made so far, and what they deleted."""
-        if self.step == 0:
-            return y - 34  # nothing joined yet: no row
         segs = list(self.germline.segments)
         index = {s.name: i for i, s in enumerate(segs)}
         v, d, j = index[r.v.name], index[r.d.name], index[r.j.name]
@@ -423,9 +662,8 @@ class Panel:
         self.row_label(y, label, "After join")
         self.draw_blocks(y, items + [self.constant_item()])
         names = " ".join(s.name for s in deleted) or "no other segments"
-        self.canvas.create_text(LEFT, y + 26, anchor="w", fill=MUTED, font=SMALL,
-                                text=f"✂ looped out and lost: {names}, and the RSSs between the joined segments")
-        return y + 30
+        self.caption(y + 28 * self.k, f"Looped out and lost: {names}, and the RSSs between the joined segments")
+        return y + 34 * self.k
 
     def draw_rearranged(self, r: Rearrangement, y: float) -> float:
         self.row_label(y, "Rearranged", "Rearranged")
@@ -440,16 +678,15 @@ class Panel:
             else:
                 tip = f"{KIND_HELP.get(kind, NAMES[kind])} ({len(seq)} nt)"
             weight = variable * 0.2 if kind == "C" else len(seq)  # the long constant region is shortened
-            items.append(("block", names[kind], COLOURS[kind], weight, False, tip))
+            items.append(("block", names[kind], self.palette[kind], weight, False, tip))
         self.draw_blocks(y, items)
-        self.canvas.create_text(LEFT, y + 26, anchor="w", fill=MUTED, font=SMALL,
-                                text=f"{variable} nt from the ATG to the end of J, then "
-                                     f"{len(self.germline.constant)} nt of constant region (shown shortened)")
-        return y + 30
+        self.caption(y + 28 * self.k, f"{variable} nt from the ATG to the end of J, then "
+                                      f"{len(self.germline.constant)} nt of constant region (shown shortened)")
+        return y + 34 * self.k
 
     def draw_junction(self, r: Rearrangement, y: float) -> float:
         """Nucleotides from the last bases of V to the first bases of J, coloured by origin."""
-        c = self.canvas
+        c, k, t = self.canvas, self.k, self.theme
         self.row_label(y, "Junctions", "Junctions")
         # Flatten to (base, kind, position in the final DNA, or None if it was trimmed away).
         bases, position = [], 0
@@ -460,36 +697,43 @@ class Panel:
         v_end = max(i for i, (_, kind, _) in enumerate(bases) if kind == "V")
         j_start = min(i for i, (_, kind, _) in enumerate(bases) if kind == "J")
         window = bases[max(0, v_end - 8): j_start + 9]  # 9 bases of V and J for context
-        step = min(13.0, (self.width - LEFT - MARGIN) / len(window))  # px per base, shrinks with the window
-        font = ("TkFixedFont", max(7, min(12, int(step))))
+
+        # px per base: the natural width of a letter, unless the window is too narrow; then the font shrinks.
+        natural = self.fonts["mono"].measure("M") * 1.15
+        step = min(natural, (self.width - self.left - MARGIN) / len(window))
+        size = self.settings["font_size"]
+        self.fonts["junction"].configure(size=size if step >= natural else max(6, int(size * step / natural)))
 
         tips = {"V": f"{r.v.name} (V) germline base", "D": f"{r.d.name} (D) germline base",
                 "J": f"{r.j.name} (J) germline base", **KIND_HELP}
-        x = LEFT
+        x = self.left
         runs: list[list] = []  # [kind, x_start, x_end] of consecutive bases from the same origin
         for base, kind, pos in window:
-            self.hover(c.create_text(x + step / 2, y, text=base, fill=COLOURS[kind], font=font), tips[kind])
+            colour = self.ink(self.palette[kind])
+            self.hover(c.create_text(x + step / 2, y, text=base, fill=colour, font=self.fonts["junction"]), tips[kind])
             if kind == "T":  # strike through trimmed bases
-                c.create_line(x + 1, y, x + step - 1, y, fill=MUTED)
+                c.create_line(x + 1, y, x + step - 1, y, fill=t["muted"])
             elif pos % 3 == 0:  # a codon starts here (reading frame counted from the ATG)
-                c.create_line(x + 1, y - 12, x + 1, y - 8, fill=MUTED)
+                c.create_line(x + 1, y - 13 * k, x + 1, y - 9 * k, fill=t["muted"])
             if runs and runs[-1][0] == kind:
                 runs[-1][2] = x + step
             else:
                 runs.append([kind, x, x + step])
             x += step
         for kind, x0, x1 in runs:  # coloured bracket and label under each run
-            c.create_line(x0 + 1, y + 11, x1 - 1, y + 11, fill=COLOURS[kind], width=2)
-            short = {"T": "✂", "V": r.v.name, "D": r.d.name, "J": r.j.name, "P": "P", "N": "N"}[kind]
-            if x1 - x0 >= 7 * len(short):
-                c.create_text((x0 + x1) / 2, y + 21, text=short, fill=COLOURS[kind], font=SMALL)
+            colour = self.ink(self.palette[kind])
+            c.create_line(x0 + 1, y + 12 * k, x1 - 1, y + 12 * k, fill=colour, width=2)
+            short = {"T": "cut", "V": r.v.name, "D": r.d.name, "J": r.j.name, "P": "P", "N": "N"}[kind]
+            if x1 - x0 >= self.fonts["small"].measure(short) + 2:
+                c.create_text((x0 + x1) / 2, y + 23 * k, text=short, fill=colour, font=self.fonts["small"])
 
         def summary(name: str, j: Junction) -> str:
             return (f"{name}:  left end +{j.left_p} P, −{j.left_trim} trimmed   ·   {len(j.n)} N ({j.n})   ·   "
                     f"right end +{j.right_p} P, −{j.right_trim} trimmed")
-        c.create_text(LEFT, y + 38, anchor="w", fill=MUTED, font=SMALL, text=summary(f"{r.v.name}–{r.d.name}", r.vd))
-        c.create_text(LEFT, y + 53, anchor="w", fill=MUTED, font=SMALL, text=summary(f"{r.d.name}–{r.j.name}", r.dj))
-        return y + 58
+        line = self.fonts["small"].metrics("linespace") + 3
+        self.caption(y + 32 * k + line / 2, summary(f"{r.v.name}–{r.d.name}", r.vd))
+        self.caption(y + 32 * k + line * 1.5, summary(f"{r.d.name}–{r.j.name}", r.dj))
+        return y + 32 * k + line * 2
 
     def verdict(self, r: Rearrangement) -> str:
         """Why this attempt is (not) functional, in plain words."""
@@ -512,56 +756,64 @@ class Panel:
         codon = r.dna[first * 3:first * 3 + 3]
         return f"Stop codon {codon} at amino acid {first + 1} (in the {origin}): translation would end there."
 
-    def draw_protein(self, r: Rearrangement, y: float) -> None:
-        c = self.canvas
+    def draw_protein(self, r: Rearrangement, y: float) -> float:
+        c, k, t = self.canvas, self.k, self.theme
         self.row_label(y, "Protein", "Protein")
         ok = r.functional
-        c.create_text(LEFT, y, anchor="w", font=TITLE, fill=COLOURS["D"] if ok else COLOURS["N"],
-                      text="✔ FUNCTIONAL" if ok else f"✘ NON-FUNCTIONAL: {r.status}")
-        c.create_text(LEFT, y + 16, anchor="nw", width=self.width - LEFT - MARGIN, fill=FG, font=FONT,
-                      text=self.verdict(r))
+        c.create_text(self.left, y, anchor="w", font=self.fonts["title"], fill=t["good"] if ok else t["bad"],
+                      text="FUNCTIONAL" if ok else f"NON-FUNCTIONAL: {r.status}")
+        reason = c.create_text(self.left, y + 16 * k, anchor="nw", width=self.width - self.left - MARGIN,
+                               fill=t["fg"], font=self.fonts["normal"], text=self.verdict(r))
 
         # (letter, colour, tooltip) per shown amino acid; a functional chain's constant part is shortened.
         letters = []
         variable = r.protein[:-len(CONSTANT_AA)] if ok else r.protein
         for i, aa in enumerate(variable):
-            letters.append((aa, COLOURS["N"] if aa == "*" else FG,
+            letters.append((aa, t["bad"] if aa == "*" else t["fg"],
                             "Stop codon" if aa == "*" else f"{AMINO_ACIDS[aa]} (amino acid {i + 1})"))
         if ok:
             tip = f"Constant region, {len(CONSTANT_AA)} amino acids (shortened here)."
-            letters += [(aa, COLOURS["C"], tip) for aa in f"{CONSTANT_AA[:12]}…{CONSTANT_AA[-6:]}"]
-        step = 9.5
-        per_line = int((self.width - LEFT - MARGIN) / step)
+            colour = self.ink(self.palette["C"])
+            letters += [(aa, colour, tip) for aa in f"{CONSTANT_AA[:12]}…{CONSTANT_AA[-6:]}"]
+        step = self.fonts["mono"].measure("M")
+        per_line = max(10, int((self.width - self.left - MARGIN) / step))
         max_lines = 4
         if len(letters) > per_line * max_lines:
-            letters = letters[:per_line * max_lines - 1] + [("…", MUTED, f"{len(r.protein)} amino acids in total")]
-        top = y + 62
+            letters = letters[:per_line * max_lines - 1] + [("…", t["muted"], f"{len(r.protein)} amino acids in total")]
+        line = self.fonts["mono"].metrics("linespace") + 4
+        top = c.bbox(reason)[3] + 12 * k + line / 2
         for i, (aa, colour, tip) in enumerate(letters):
             row, col = divmod(i, per_line)
-            self.hover(c.create_text(LEFT + col * step, top + row * 18, anchor="w", text=aa, fill=colour,
-                                     font=MONO), tip)
+            self.hover(c.create_text(self.left + col * step, top + row * line, anchor="w", text=aa, fill=colour,
+                                     font=self.fonts["mono"]), tip)
+        return top + (len(letters) - 1) // per_line * line + line / 2
 
-    def draw_legend(self, y: float) -> None:
-        c = self.canvas
-        x = MARGIN
+    def draw_legend(self, y: float) -> float:
+        c, k = self.canvas, self.k
+        x, h = MARGIN, 7 * k
         # (colour, is an RSS triangle, label, tooltip)
-        entries = [(COLOURS[kind], False, name.replace(" segment", ""), KIND_HELP.get(kind, name))
+        entries = [(self.palette[kind], False, name.replace(" segment", ""), KIND_HELP.get(kind, name))
                    for kind, name in NAMES.items()]
-        entries += [(colour, True, f"{spacer}-RSS", RSS_HELP.format(n=spacer)) for spacer, colour in RSS_COLOURS.items()]
+        entries += [(self.palette[spacer], True, f"{spacer}-RSS", RSS_HELP.format(n=spacer)) for spacer in (12, 23)]
         for colour, triangle, name, tip in entries:
             if triangle:
-                self.hover(c.create_polygon(x, y - 7, x + 12, y, x, y + 7, fill=colour), tip)
+                self.hover(c.create_polygon(x, y - h, x + 12 * k, y, x, y + h, fill=colour), tip)
             else:
-                self.hover(c.create_rectangle(x, y - 7, x + 14, y + 7, fill=colour, outline=""), tip)
-            label = self.hover(c.create_text(x + 20, y, anchor="w", text=name, fill=FG, font=SMALL), tip)
-            x = c.bbox(label)[2] + 18  # measured, so entries never overlap whatever the font
-        hint = c.create_text(self.width - MARGIN, y, anchor="e", fill=MUTED, font=SMALL,
-                             text="hover anything for details · H for help")
+                self.hover(c.create_rectangle(x, y - h, x + 2 * h, y + h, fill=colour, outline=""), tip)
+            label = self.hover(c.create_text(x + 20 * k, y, anchor="w", text=name, fill=self.theme["fg"],
+                                             font=self.fonts["small"]), tip)
+            x = c.bbox(label)[2] + 18 * k  # measured, so entries never overlap whatever the font
+        hint = c.create_text(self.width - MARGIN, y, anchor="e", fill=self.theme["muted"], font=self.fonts["small"],
+                             text="hover anything for details · H help · S settings")
         if c.bbox(hint)[0] < x:  # no room left on this line
             c.delete(hint)
+        return y + h
 
 
-def show(simulation: RecombinationSimulation, delay: int = 600) -> None:
-    root = tk.Tk()
+def show(simulation: RecombinationSimulation, delay: int = 700) -> None:
+    try:
+        root = tk.Tk()
+    except tk.TclError as error:  # no display: e.g. over SSH or on a server
+        raise SystemExit(f"Cannot open a window ({error}). Run without --visual for text output.")
     Panel(root, simulation, delay)
     root.mainloop()
