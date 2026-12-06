@@ -37,7 +37,7 @@ class Sequence(ABC):
         """
         return len(self.sequence)
 
-    def __eq__(self, other: Sequence) -> bool:
+    def __eq__(self, other: object) -> bool:
         """
         Compares the _sequence of this instance against the other. So the two can be differentiated
         :param other: Another Sequence instance.

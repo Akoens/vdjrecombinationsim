@@ -28,11 +28,11 @@ def test_12_23_rule_refuses_direct_v_to_j():
 
 
 def test_p_addition_is_palindromic_and_trimming_eats_p_first():
-    assert open_3prime("AAACG", p=2, trim=0) == ("AAACG", "CG")   # ...CG|CG
-    assert open_3prime("AAACG", p=2, trim=1) == ("AAACG", "C")
-    assert open_3prime("AAACG", p=2, trim=4) == ("AAA", "")
-    assert open_5prime("GTAAA", p=2, trim=0) == ("AC", "GTAAA")   # AC|GT...
-    assert open_5prime("GTAAA", p=2, trim=3) == ("", "TAAA")
+    assert open_3prime("AAACG", p=2, trim=0) == ("AAACG", "CG", "")   # ...CG|CG
+    assert open_3prime("AAACG", p=2, trim=1) == ("AAACG", "C", "G")
+    assert open_3prime("AAACG", p=2, trim=4) == ("AAA", "", "CGCG")
+    assert open_5prime("GTAAA", p=2, trim=0) == ("", "AC", "GTAAA")   # AC|GT...
+    assert open_5prime("GTAAA", p=2, trim=3) == ("ACG", "", "TAAA")
 
 
 def test_junction_lengths_stay_in_range_and_n_is_gc_biased():
@@ -63,6 +63,13 @@ def test_status_frameshift_stop_and_functional():
         assert base.protein.endswith(CONSTANT_AA)
     # 12 nt (frame kept) with a TAA in every frame, so one is read wherever the junction falls.
     assert _built(in_frame + "TAAGTAAGTAAG").status == "stop codon"
+
+
+def test_trimmed_view_is_pieces_plus_removed_bases():
+    r = recombine(GERMLINE, random.Random(3))
+    assert tuple(p for p in r.trimmed if p[0] != "T") == r.pieces
+    removed = sum(len(seq) for kind, seq in r.trimmed if kind == "T")
+    assert removed == r.vd.left_trim + r.vd.right_trim + r.dj.left_trim + r.dj.right_trim
 
 
 def test_seed_reproducible_and_runs_until_count():

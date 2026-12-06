@@ -1,6 +1,5 @@
 import pytest
 
-from vdjrecombinationsim.genetics.sequence import Sequence
 from vdjrecombinationsim.genetics.dna import DNA
 
 

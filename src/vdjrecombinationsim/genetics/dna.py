@@ -50,11 +50,11 @@ class DNA(Sequence):
         :return: A protein sequence as an instance of Sequence.
         """
 
-        if type(start_from) is not int and type(start_from) is not str:
+        if not isinstance(start_from, (int, str)):
             raise TypeError(f"Keyword argument 'start_from' can only be int or str, {type(start_from)} was given.")
 
         # If a subsequence str is given as an argument find the first match in the sequence
-        if type(start_from) is int:
+        if isinstance(start_from, int):
             sliding_window = start_from
         else:
             sliding_window = self.sequence.find(start_from)

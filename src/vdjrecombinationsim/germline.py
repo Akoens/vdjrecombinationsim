@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from importlib.resources import files
 from pathlib import Path
 
 from .genetics.constants import CONSTANT_AA, CONSTANT_START, HEPTAMER, NONAMER, SPACERS
@@ -21,7 +20,7 @@ _SPACER = "|".join(f".{{{n}}}" for n in SPACERS)
 RSS3 = re.compile(f"{HEPTAMER}({_SPACER}){NONAMER}")
 RSS5 = re.compile(f"{DNA(NONAMER).reverse_complement()}({_SPACER}){DNA(HEPTAMER).reverse_complement()}")
 
-DEFAULT_FASTA = files("vdjrecombinationsim") / "data" / "germline.fasta"
+DEFAULT_FASTA = Path(__file__).parent / "data" / "germline.fasta"
 
 
 @dataclass(frozen=True)
@@ -46,7 +45,7 @@ class Germline:
 
 def read_fasta(path: str | Path = DEFAULT_FASTA) -> str:
     """Return the sequence of a single-record FASTA file, uppercased."""
-    lines = Path(str(path)).read_text().splitlines()
+    lines = Path(path).read_text().splitlines()
     return "".join(line.strip() for line in lines if not line.startswith(">")).upper()
 
 
