@@ -53,10 +53,13 @@ def rss3(spacer: int) -> str:
 
 
 def v_segment() -> str:
+    """ATG leader + stop-free codons; may end mid-codon, like real V segments."""
     return "ATG" + "".join(rng.choices(SENSE, k=rng.randint(30, 36))) + nt(rng.randint(0, 2))
 
 
 def d_segment() -> str:
+    """30-36 nt (long enough to survive trimming on both ends), stop-free in all three frames,
+    because junction edits can put a D in any reading frame."""
     while True:
         s = nt(rng.randint(30, 36))
         if stop_free(s):
@@ -64,16 +67,21 @@ def d_segment() -> str:
 
 
 def j_segment() -> str:
+    """1-2 nt, then codons in the frame of the constant region, then the shared JH tail ending in G."""
     prefix = nt(rng.randint(1, 2))
     return prefix + "".join(rng.choices(SENSE, k=rng.randint(3, 5))) + J_TAIL
 
 
 def constant() -> str:
-    first = ["TCC", "ACC", "AAG"]  # fixed by CONSTANT_START: CC|TCC ACC AAG G..
+    """Back-translate CONSTANT_AA. The leading CC plus the J's final G form the first codon (GCC),
+    so the constant region's own codons start at offset 2 and begin with CONSTANT_START."""
+    first = ["TCC", "ACC", "AAG"]  # S T K, fixed by CONSTANT_START: CC|TCC ACC AAG G..
     return "CC" + "".join(first) + "".join(rng.choice(CODONS[aa]) for aa in CONSTANT_AA[3:])
 
 
 def build() -> tuple[str, list[tuple[str, str]]]:
+    """Lay out 5 V, 4 D and 3 J with their RSSs and random filler DNA, then the constant region.
+    Returns the genome and the (kind, sequence) of every segment, to check the scan against."""
     vs = [v_segment() for _ in range(5)]
     ds = [d_segment() for _ in range(4)]
     js = [j_segment() for _ in range(3)]
@@ -91,6 +99,8 @@ def build() -> tuple[str, list[tuple[str, str]]]:
 
 
 def main() -> None:
+    # Retry until the RAG scan recovers exactly the generated segments: random filler could by
+    # chance create a stray RSS or ATG, and that layout is then simply discarded.
     while True:
         dna, expected = build()
         try:

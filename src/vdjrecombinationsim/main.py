@@ -16,6 +16,8 @@ Options:
 Created on 2024-12-16 11:23
 A F Koens
 """
+import os
+import sys
 from collections import Counter
 
 from docopt import docopt
@@ -62,10 +64,14 @@ def main(argv: list[str] | None = None) -> None:
         return
 
     statuses = Counter()
-    for r in simulation.run():
-        statuses[r.status] += 1
-        print(describe(r))
-    print(summary(statuses))
+    try:
+        for r in simulation.run():
+            statuses[r.status] += 1
+            print(describe(r))
+        print(summary(statuses))
+    except BrokenPipeError:
+        # Output piped into e.g. `head` that stopped reading: exit quietly (recipe from the Python docs).
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
 
 
 if __name__ == "__main__":

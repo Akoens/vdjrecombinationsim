@@ -1,6 +1,6 @@
 # Software Design Document — vdjrecombinationsim
 
-Status: v1 design, agreed 2026-12-06.
+Status: v1 implemented, 2026-12-06. Usage: see the [README](../README.md).
 Sources: [`assignment-5-gene-rearrangement.md`](assignment-5-gene-rearrangement.md) (EN) and
 [`opdracht-genherrangschikking-immunologie.md`](opdracht-genherrangschikking-immunologie.md) (NL, original).
 
@@ -43,6 +43,7 @@ Simulate V(D)J recombination of the **variable region of a B-cell immunoglobulin
 | Visual | `tkinter`, behind `--visual`. | Stdlib, opens a window, no extra dependency. |
 | Python | uv-managed CPython 3.13 (`python-preference = "only-managed"`). | It bundles Tk; distro Pythons often don't. |
 | P-addition length | 1–10 nt as the assignment says. | Real P-additions are 1–2 nt: teaching simplification. |
+| Distribution | PyInstaller one-file binaries for Linux, Windows and macOS, built by GitHub Actions and attached to a GitHub Release on a `v*` tag. Not committed to git. | Runs without Python. Binaries in git would add 15–30 MB to the history on every rebuild. |
 
 ## 4. Biology model
 
@@ -88,6 +89,28 @@ real IGHJ → IGHG1. The frame offset is **computed** from the data, not hardcod
    - otherwise `functional`, and the protein must end with the constant AA.
 
 Expected functional rate: about 1/3 for the frame times P(no stop in about 40 random junction nt), so roughly 15–25 %.
+Measured: 27 % (1000 functional in 3687 attempts), 66 % frameshift.
+
+### 4.4 Worked example
+
+Seed 42, attempt 12: `V3 · D1 · J1`, functional. Read the table from left to right, the way the
+DNA is read.
+
+| Piece | Bases | What happened |
+|---|---|---|
+| V3 | `…CAGGGCGGGTTA` | germline end of V3, untouched |
+| trimmed | ~~`TAACCCGCCC`~~ | 10 P nt added to V3's end (its last 10 bases mirrored), then all 10 trimmed |
+| N | `C` | 1 random nucleotide from TdT |
+| trimmed | ~~`GTGGGTGCAC`~~ | 7 P nt added to D1's start, then 10 trimmed: all 7 P and 3 D1 bases (`CAC`) |
+| D1 | `CCACGTGG…ATACG` | rest of D1 |
+| P | `CG` | 10 P nt added to D1's end, 8 trimmed: 2 remain |
+| N | `TCGCTGGTC` | 9 random nucleotides |
+| P | `AGAGAT` | 10 P nt added to J1's start, 4 trimmed: 6 remain |
+| J1 | `ATCTCTAATCTG…TCCTCAG` | germline J1, ends in the G that starts the constant region's first codon |
+
+V·D·J is 202 nt. 202 + 2 (the constant region's frame offset) = 204, a multiple of 3, so J is in
+frame. The protein `MNLRFIKS…EISLIWGQGTLVTVSSA` has no stop and continues into `STKGPS…HAQGEG`:
+functional.
 
 ## 5. Architecture
 
@@ -132,13 +155,14 @@ class Rearrangement:
     attempt: int
     v: Segment; d: Segment; j: Segment
     vd: Junction; dj: Junction
-    pieces: list[tuple[str, str]]   # (kind, seq), kind ∈ V D J C P N, in assembled order
+    pieces: tuple[tuple[str, str], ...]   # (kind, seq), kind ∈ V D J C P N, in assembled order
+    trimmed: tuple[tuple[str, str], ...]  # pieces plus ("T", removed bases) where trimming removed them
     dna: str
     protein: str
     status: str                     # "functional" | "frameshift" | "stop codon"
 ```
 
-`pieces` lets both front-ends colour the assembled DNA without knowing the biology.
+`pieces` and `trimmed` let both front-ends colour the DNA, including what was trimmed away, without knowing the biology.
 
 ## 6. Interfaces
 
@@ -153,24 +177,36 @@ Defaults: seed 42, count 10, packaged germline, headless.
 Headless output, one block per attempt, then a summary:
 
 ```
-#7  V3-D1-J2  FUNCTIONAL
+#12  V3-D1-J1  FUNCTIONAL
 DNA      ATG…
 Protein  M…STKGPS…GEG
 ...
-10 functional / 47 attempts (37 non-functional: 31 frameshift, 6 stop codon)
+10 functional / 28 attempts (18 non-functional: 17 frameshift, 1 stop codon)
 ```
 
-### 6.2 Visual panel (`--visual`), v1
+Bad option values and unreadable germline files stop with a one-line message, not a traceback.
 
-Animates one attempt at a time, consuming the same `RecombinationSimulation` iterator:
+### 6.2 Visual panel (`--visual`), v2
 
-1. Germline as coloured blocks (V, D, J, C). The chosen segments are highlighted.
-2. The assembled VDJ-C row. Unused DNA is gone, and P, N and germline pieces have distinct colours.
-3. The junction zoomed in at nucleotide level (end of V … start of J).
-4. The protein strip with ✅/❌ and the reason.
-5. A counter (functional / attempts), a speed slider, pause and single-step, and a log of every attempt.
+Consumes the same `RecombinationSimulation` iterator and animates one attempt in six steps:
 
-The specifics are open and will be refined once it runs.
+| Step | Shows |
+|---|---|
+| 1 RAG scan | Germline as blocks (V, D, J, C) with RSS triangles (orange 12, purple 23); chosen segments outlined. |
+| 2 D-J join | Second row: the chromosome after D-J, a red join mark, and which segments were looped out. |
+| 3 V-DJ join | The same after V-DJ. |
+| 4 Remove unused | Rearranged row: V·P·N·P·D·P·N·P·J·C, block widths proportional to length. |
+| 5 Junctions | Nucleotides from the end of V to the start of J, coloured by origin. Trimmed bases are grey and struck out. Codon ticks show the reading frame. |
+| 6 Translate & check | Verdict with the reason in plain words (frame shift size, or which piece holds the stop codon) and the protein. |
+
+Making it understandable:
+- A step bar (clickable) and a box explaining the current step in plain words.
+- `?` icons per row and hover tooltips on every block, triangle, base and amino acid (full amino acid names).
+- A Help window (button or `H`) with the biology, every step, the colours and the controls.
+- Controls: pause (Space), back/step (← →), a speed slider, and a log of all attempts. Click an attempt in the log to view it again.
+
+Scalable: the layout is computed from the window size on every redraw. Text sizes are fixed, the
+junction letters shrink to fit, and the protein wraps.
 
 ## 7. Testing
 
@@ -183,6 +219,8 @@ pytest, core only (no UI tests):
   an in-frame stop → stop codon.
 - The same seed gives identical output; the functional protein ends with the constant AA.
 - `DNA.translate` handles partial trailing codons.
+- The trimmed view equals the pieces plus exactly the trimmed bases.
+- CI (`.github/workflows/build.yml`) runs the tests, then smoke-tests each built binary.
 
 ## 8. Out of scope (v1)
 

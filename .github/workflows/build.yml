@@ -1,0 +1,66 @@
+# Tests on every push and pull request. Builds standalone binaries for Linux, Windows and macOS;
+# pushing a version tag (git tag v0.2.0 && git push origin v0.2.0) also publishes them as a GitHub Release.
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run pytest -q
+
+  binary:
+    needs: test
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: vdjsim-linux-x86_64
+          - os: windows-latest
+            name: vdjsim-windows-x86_64.exe
+          - os: macos-latest
+            name: vdjsim-macos-arm64
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      # One file with Python, Tk and the germline data inside; nothing needs to be installed to run it.
+      - run: >
+          uv run --group build pyinstaller --onefile --name vdjsim --clean --noconfirm
+          --add-data "src/vdjrecombinationsim/data/germline.fasta:vdjrecombinationsim/data"
+          src/vdjrecombinationsim/__main__.py
+      - name: Smoke test and rename
+        run: |
+          bin=dist/vdjsim; [ -f dist/vdjsim.exe ] && bin=dist/vdjsim.exe
+          "$bin" --count 1
+          mv "$bin" "dist/${{ matrix.name }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: dist/${{ matrix.name }}
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: binary
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
