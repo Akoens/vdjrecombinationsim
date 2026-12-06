@@ -18,7 +18,7 @@ import sys
 from collections import Counter
 from collections.abc import Callable
 
-from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, QTimer
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import (
     QColor,
     QFont,
@@ -211,7 +211,8 @@ class Picture(QWidget):
     def __init__(self, panel: Panel) -> None:
         super().__init__()
         self.panel = panel
-        self.setMouseTracking(True)  # for the hand cursor over clickable steps
+        self.setMouseTracking(True)  # mouse moves arrive without a button pressed: tooltips and the hand cursor
+        self.shown_tip: str | None = None
 
     def paintEvent(self, _event) -> None:
         painter = QPainter(self)
@@ -221,23 +222,26 @@ class Picture(QWidget):
         if height != self.minimumHeight():  # grow or shrink the scroll area to fit the picture
             self.setMinimumHeight(height)
 
-    def event(self, event: QEvent) -> bool:
-        if event.type() == QEvent.Type.ToolTip:
-            text = self.panel.tip_at(QPointF(event.pos()))  # type: ignore[attr-defined]
-            if text:
-                # Rich text, so Qt wraps long tooltips instead of drawing one very long line.
-                QToolTip.showText(event.globalPos(), f"<p>{html.escape(text).replace(chr(10), '<br>')}</p>", self)  # type: ignore[attr-defined]
-            else:
-                QToolTip.hideText()
-            return True
-        return super().event(event)
-
     def mousePressEvent(self, event) -> None:
         self.panel.click_at(event.position())
 
     def mouseMoveEvent(self, event) -> None:
         clickable = self.panel.clickable_at(event.position())
         self.setCursor(Qt.CursorShape.PointingHandCursor if clickable else Qt.CursorShape.ArrowCursor)
+        # Tooltips are shown here instead of through Qt's ToolTip event, which needs the window to be
+        # focused and is not delivered on some Wayland compositors.
+        text = self.panel.tip_at(event.position())
+        if text != self.shown_tip:
+            self.shown_tip = text
+            if text:  # rich text, so Qt wraps long tooltips instead of drawing one very long line
+                QToolTip.showText(event.globalPosition().toPoint(),
+                                  f"<p>{html.escape(text).replace(chr(10), '<br>')}</p>", self)
+            else:
+                QToolTip.hideText()
+
+    def leaveEvent(self, _event) -> None:
+        self.shown_tip = None
+        QToolTip.hideText()
 
 
 class Panel(QWidget):
