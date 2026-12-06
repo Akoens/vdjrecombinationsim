@@ -230,7 +230,8 @@ and the picture scrolls when the window is shorter than it.
 
 Settings window (saved as JSON in the user's config folder, see `settings.py`): font size 9–22 pt
 (default 13), dark/light theme, standard or colour-blind safe (Okabe-Ito) colours, tooltips on/off,
-and animate every attempt or functional ones only. One Qt stylesheet, built from the theme, styles all
+and animate every attempt or functional ones only. Seed and count can be changed in the window (above
+the log, not saved); New run restarts the simulation with them. One Qt stylesheet, built from the theme, styles all
 widgets (flat buttons, slider, log, scrollbars, tooltips). The picture is painted with `QPainter`; a
 small `Canvas` helper records each item's tooltip and click area for hit-testing.
 

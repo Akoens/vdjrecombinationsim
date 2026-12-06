@@ -43,6 +43,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSlider,
+    QSpinBox,
     QSplitter,
     QTextBrowser,
     QToolTip,
@@ -136,6 +137,7 @@ def stylesheet(t: dict, size: int, mono: str) -> str:
         QLabel#heading {{ font-weight: bold; }}
         QSlider::groove:horizontal {{ background: {t['panel']}; height: 8px; border-radius: 4px; }}
         QSlider::handle:horizontal {{ background: {t['accent']}; width: 18px; margin: -6px 0; border-radius: 9px; }}
+        QSpinBox {{ background: {t['panel']}; border: none; border-radius: 4px; padding: 5px 6px; }}
         QSplitter::handle {{ background: {t['dim']}; height: 4px; }}
         QScrollBar:vertical {{ background: {t['bg']}; width: 12px; }}
         QScrollBar::handle:vertical {{ background: {t['panel']}; border-radius: 6px; min-height: 30px; }}
@@ -247,17 +249,8 @@ class Picture(QWidget):
 class Panel(QWidget):
     def __init__(self, simulation: RecombinationSimulation, delay: int) -> None:
         super().__init__()
-        self.simulation = simulation
         self.germline = simulation.germline
-        self.attempts = simulation.run()
-        self.current: Rearrangement | None = None
-        self.step = 0
-        self.done = False
-        self.paused = False
-        self.error: str | None = None      # set when the simulation itself fails
-        self.statuses: Counter = Counter()
-        self.history: dict[int, Rearrangement] = {}
-        self.log_attempts: list[int] = []  # attempt number per log line, newest first
+        self.reset(simulation)
         self.canvas: Canvas | None = None  # the last paint: its tooltips and click areas
         self.settings_dialog: QDialog | None = None
         self.help_dialog: QDialog | None = None
@@ -284,7 +277,16 @@ class Panel(QWidget):
         log_label.setObjectName("muted")
         self.log = QListWidget()
         self.log.itemClicked.connect(self.revisit)
-        log_layout.addWidget(log_label)
+        log_header = QHBoxLayout()
+        log_header.addWidget(log_label)
+        log_header.addStretch()
+        # Run parameters: change them, then "New run" starts over (same as --seed and --count).
+        self.seed_box = self.number_box("Seed", 0, 999_999, simulation.seed, log_header,
+                                        "Random seed: the same seed gives the same run")
+        self.count_box = self.number_box("Count", 1, 1000, simulation.count, log_header,
+                                         "Stop after this many functional rearrangements")
+        log_header.addWidget(self.button("New run", self.new_run))
+        log_layout.addLayout(log_header)
         log_layout.addWidget(self.log)
 
         # The picture and the attempt log share the window; drag the divider to resize them.
@@ -332,7 +334,41 @@ class Panel(QWidget):
         self.apply_settings()
         self.timer.start(delay)
 
+    def reset(self, simulation: RecombinationSimulation) -> None:
+        """Start showing a (new) simulation from its first attempt."""
+        self.simulation = simulation
+        self.attempts = simulation.run()
+        self.current: Rearrangement | None = None
+        self.step = 0
+        self.done = False
+        self.paused = False
+        self.error: str | None = None      # set when the simulation itself fails
+        self.statuses: Counter = Counter()
+        self.history: dict[int, Rearrangement] = {}
+        self.log_attempts: list[int] = []  # attempt number per log line, newest first
+
+    def new_run(self) -> None:
+        self.reset(RecombinationSimulation(self.germline, seed=self.seed_box.value(), count=self.count_box.value()))
+        self.log.clear()
+        self.pause_button.setEnabled(True)
+        self.pause_button.setText("Pause")
+        self.advance()  # show the first attempt right away
+        self.setFocus()  # out of the number box, so Space and the arrow keys control the animation again
+
     # --- widgets and settings ------------------------------------------------------------------
+    def number_box(self, label: str, low: int, high: int, value: int, row: QHBoxLayout, tip: str) -> QSpinBox:
+        title = QLabel(label)
+        title.setToolTip(tip)
+        box = QSpinBox()
+        box.setRange(low, high)
+        box.setValue(value)
+        box.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)  # type it, or scroll the mouse wheel
+        box.setToolTip(tip)
+        box.lineEdit().returnPressed.connect(self.new_run)  # Enter in the box starts the new run
+        row.addWidget(title)
+        row.addWidget(box)
+        return box
+
     def button(self, text: str, action: Callable[[], None], checkable: bool = False) -> QPushButton:
         b = QPushButton(text)
         b.setCheckable(checkable)
@@ -364,6 +400,11 @@ class Panel(QWidget):
         app = QApplication.instance()
         if isinstance(app, QApplication):
             app.setStyleSheet(stylesheet(self.theme, size, self.mono_family))
+            # Re-polish every widget: a stylesheet change alone keeps the old sizes, which clips the text.
+            for widget in app.allWidgets():
+                widget.style().unpolish(widget)
+                widget.style().polish(widget)
+                widget.updateGeometry()
         for line, attempt in enumerate(self.log_attempts):
             good = self.history[attempt].functional
             self.log.item(line).setForeground(QColor(self.theme["good"] if good else self.theme["bad"]))

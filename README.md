@@ -74,6 +74,7 @@ current step does.
 - **Space** pauses and resumes. **← / →** go one step back or forward. **H** opens or closes help,
   **S** settings; **Esc** or the **Close** button closes them too.
 - Click a step in the bar to jump to it. Click an attempt in the log to view it again.
+- **Seed** and **Count** above the log change the run; **New run** (or Enter) starts over with them.
 - The window and the divider between the picture and the log can be resized. The picture scrolls with
   the mouse wheel when it doesn't fit.
 
