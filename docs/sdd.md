@@ -40,7 +40,7 @@ Simulate V(D)J recombination of the **variable region of a B-cell immunoglobulin
 | Translation | Own `DNA.translate()` (fixed), no Biopython. | Already written and tested; no new dependency. |
 | Allelic exclusion | Not modelled: every attempt is independent. | Assignment counts attempts, not cells. |
 | CLI | stdlib `argparse`. | No dependency; docopt is unmaintained. |
-| Visual | PySide6 (Qt), behind `--visual`. | Scalable system fonts on every OS, built-in tooltips and styling. tkinter was tried first: the Tk in uv-managed (python-build-standalone) Pythons is built without Xft, so on Linux it has one 10 px bitmap font and font size could not change. |
+| Visual | PySide6 (Qt), the default; `--headless` skips it. | Scalable system fonts on every OS, built-in tooltips and styling. tkinter was tried first: the Tk in uv-managed (python-build-standalone) Pythons is built without Xft, so on Linux it has one 10 px bitmap font and font size could not change. |
 | Python | CPython 3.13, pinned in `.python-version`. | Supported by PySide6 on all three OSes. |
 | P-addition length | 1–10 nt as the assignment says. | Real P-additions are 1–2 nt: teaching simplification. |
 | Distribution | PyInstaller one-file binaries for Linux, Windows and macOS, built by GitHub Actions and attached to a GitHub Release on a `v*` tag. Not committed to git. | Runs without Python. Binaries in git would add about 85 MB (Python + Qt) to the history on every rebuild. |
@@ -171,10 +171,10 @@ class Rearrangement:
 ### 6.1 CLI
 
 ```text
-vdjsim [-h] [--seed N] [--count N] [--germline FASTA] [--visual] [--delay MS]
+vdjsim [-h] [--seed N] [--count N] [--germline FASTA] [--headless] [--delay MS]
 ```
 
-Defaults: seed 42, count 10, packaged germline, headless.
+Defaults: seed 42, count 10, packaged germline, window. `--headless` prints instead.
 
 Headless output, one block per attempt, then a summary:
 
@@ -198,13 +198,13 @@ Errors are caught where the user can fix the cause, and reported as one line (`S
 | `germline.scan` | empty, non-ACGT characters, no constant region, no V/D/J, 12/23-incompatible pairs | `ValueError` with the reason, before any attempt runs |
 | `simulator.run` | 10 000 non-functional attempts in a row | `RuntimeError`: the germline can probably never work |
 | `recombination.classify` | in frame and stop-free, but not ending in the constant region | `ValueError`: the constant region is wrong |
-| `--visual` | PySide6 missing, or no display (checked first: Qt would abort the process) | message suggesting `uv sync` or text mode |
+| window (no `--headless`) | PySide6 missing, or no display (checked first: Qt would abort the process) | message suggesting `uv sync` or text mode |
 | Panel | the simulation raises during the animation | shown in red in the window, animation stops |
 | `settings.load` / `save` | missing, corrupt or invalid file; unwritable folder | defaults are used; saving only warns on stderr |
 
 Programming errors (bugs) are not caught: they should show a full traceback.
 
-### 6.2 Visual panel (`--visual`), v3 (Qt)
+### 6.2 Visual panel (default), v3 (Qt)
 
 Consumes the same `RecombinationSimulation` iterator and animates one attempt in six steps:
 

@@ -43,7 +43,7 @@ jobs:
       - name: Smoke test and rename
         run: |
           bin=dist/vdjsim; [ -f dist/vdjsim.exe ] && bin=dist/vdjsim.exe
-          "$bin" --count 1
+          "$bin" --headless --count 1
           mv "$bin" "dist/${{ matrix.name }}"
       - uses: actions/upload-artifact@v4
         with:

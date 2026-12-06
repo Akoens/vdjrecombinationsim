@@ -950,9 +950,11 @@ class Panel(QWidget):
 
 def show(simulation: RecombinationSimulation, delay: int = 700) -> None:
     no_display = not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
-    if sys.platform.startswith("linux") and no_display and not os.environ.get("QT_QPA_PLATFORM"):
+    # Qt platforms that need no display (QT_QPA_PLATFORM is often set to e.g. "wayland;xcb" desktop-wide).
+    displayless = os.environ.get("QT_QPA_PLATFORM", "").split(";")[0] in ("offscreen", "minimal", "vnc")
+    if sys.platform.startswith("linux") and no_display and not displayless:
         # Checked here because Qt aborts the whole process when it cannot connect to a display.
-        raise SystemExit("Cannot open a window: no display found (e.g. over SSH). Run without --visual "
+        raise SystemExit("Cannot open a window: no display found (e.g. over SSH). Add --headless "
                          "for text output.")
     app = QApplication.instance() or QApplication([])
     panel = Panel(simulation, delay)

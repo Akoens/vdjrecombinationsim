@@ -6,8 +6,8 @@ Random edits at the joins (P-addition, exonuclease trimming, N-addition) make ev
 unique, but most attempts break the reading frame. The simulator keeps trying until it has
 10 functional rearrangements, and shows each attempt at DNA and protein level.
 
-Run it in the terminal at full speed, or with `--visual` to watch every step animated with
-explanations.
+By default it opens a window that animates every step with explanations. Add `--headless` to
+print the results in the terminal at full speed.
 
 ## Download and run (nothing to install)
 
@@ -20,7 +20,7 @@ Get the file for your system from the
 | Windows | `vdjsim-windows-x86_64.exe` | In a terminal: `.\vdjsim-windows-x86_64.exe`. If SmartScreen warns: *More info → Run anyway*. |
 | macOS (Apple silicon) | `vdjsim-macos-arm64` | `chmod +x vdjsim-macos-arm64 && xattr -d com.apple.quarantine vdjsim-macos-arm64`, then `./vdjsim-macos-arm64` |
 
-Add `--visual` to open the animated window, e.g. `./vdjsim-linux-x86_64 --visual`.
+This opens the animated window. Add `--headless` for text output, e.g. `./vdjsim-linux-x86_64 --headless`.
 The binaries are not code-signed, which is why Windows and macOS ask for confirmation. Each is
 about 85 MB, because it contains Python and Qt.
 
@@ -32,8 +32,8 @@ about 85 MB, because it contains Python and Qt.
 2. In this folder, run:
 
 ```sh
-uv run vdjsim                 # print every attempt until 10 are functional
-uv run vdjsim --visual        # animated window
+uv run vdjsim                 # animated window
+uv run vdjsim --headless      # print every attempt until 10 are functional
 ```
 
 uv downloads the right Python (3.13) and the dependencies (PySide6 for the window, about 250 MB) on first run.
@@ -45,8 +45,8 @@ uv downloads the right Python (3.13) and the dependencies (PySide6 for the windo
 | `--seed=<n>` | `42` | Random seed. The same seed gives exactly the same run. |
 | `--count=<n>` | `10` | Stop after this many functional rearrangements. |
 | `--germline=<fasta>` | packaged locus | Use your own germline FASTA (see [`docs/sdd.md`](docs/sdd.md) §4.1 for the layout). |
-| `--visual` | off | Open the animated window instead of printing. |
-| `--delay=<ms>` | `700` | Visual mode: milliseconds per animation step (also a slider in the window). |
+| `--headless` | off | Print to the terminal at full speed instead of opening the window. |
+| `--delay=<ms>` | `700` | Window: milliseconds per animation step (also a slider in the window). |
 
 `vdjsim --help` shows the same list. Both `--seed 7` and `--seed=7` work.
 
@@ -96,7 +96,7 @@ Problems stop the program with a one-line message instead of a crash, for exampl
 - a germline file that is missing, contains letters other than A, C, G and T, lacks V, D or J
   segments, or breaks the 12/23 rule: `Could not read the germline: No J (5' 23-RSS) segment found…`
 - a germline that can never give a functional chain: the run stops after 10 000 failures in a row
-- `--visual` without a screen (e.g. over SSH): `Cannot open a window…`
+- no screen (e.g. over SSH) without `--headless`: `Cannot open a window…`
 
 A settings file that is unreadable or edited by hand never stops the program: invalid values fall
 back to the defaults.
@@ -124,7 +124,7 @@ src/vdjrecombinationsim/
 ├── germline.py        load the FASTA, RAG scan: find V, D, J by their RSSs
 ├── recombination.py   one attempt: P/trim/N at the joins, assemble, translate, classify
 ├── simulator.py       repeat attempts until enough are functional
-├── visual.py          Qt (PySide6) window (only loaded with --visual)
+├── visual.py          Qt (PySide6) window (not loaded with --headless)
 ├── settings.py        window settings: defaults, themes, colour palettes, saving
 ├── data/germline.fasta  artificial heavy-chain locus: 5 V, 4 D, 3 J, constant region
 └── genetics/          DNA, Protein and Sequence classes, genetic code, RSS constants

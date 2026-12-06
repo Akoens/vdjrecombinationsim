@@ -48,10 +48,10 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
                         help="stop after this many functional rearrangements (default: 10)")
     parser.add_argument("--germline", metavar="FASTA", default=germline_module.DEFAULT_FASTA,
                         help="germline locus FASTA (default: the packaged artificial locus)")
-    parser.add_argument("--visual", action="store_true",
-                        help="open a window that animates the rearrangements instead of printing")
+    parser.add_argument("--headless", action="store_true",
+                        help="print the rearrangements at full speed instead of opening the animated window")
     parser.add_argument("--delay", type=whole_number(1), default=700, metavar="MS",
-                        help="visual mode: milliseconds per animation step (default: 700)")
+                        help="window: milliseconds per animation step (default: 700)")
     return parser.parse_args(argv)
 
 
@@ -63,12 +63,12 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit(f"Could not read the germline: {error}")
     simulation = RecombinationSimulation(germline, seed=args.seed, count=args.count)
 
-    if args.visual:
+    if not args.headless:
         try:
             from .visual import show  # Qt is only loaded when asked for
         except ImportError as error:
-            raise SystemExit(f"--visual needs PySide6 ({error}). Run `uv sync` to install it, or run without "
-                             "--visual for text output.")
+            raise SystemExit(f"The window needs PySide6 ({error}). Run `uv sync` to install it, or add "
+                             "--headless for text output.")
         show(simulation, delay=args.delay)
         return
 
