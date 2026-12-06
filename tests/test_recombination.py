@@ -5,7 +5,12 @@ import pytest
 from vdjrecombinationsim.genetics.constants import CONSTANT_AA
 from vdjrecombinationsim.germline import load
 from vdjrecombinationsim.recombination import (
-    Junction, assemble, check_12_23, open_3prime, open_5prime, recombine,
+    Junction,
+    assemble,
+    check_12_23,
+    open_3prime,
+    open_5prime,
+    recombine,
 )
 from vdjrecombinationsim.simulator import RecombinationSimulation
 

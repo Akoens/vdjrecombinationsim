@@ -3,7 +3,7 @@ import pytest
 from vdjrecombinationsim.genetics.dna import DNA
 
 
-@pytest.mark.parametrize('sequence', [None, int(), float(), tuple(), list(), set(), dict()])
+@pytest.mark.parametrize('sequence', [None, 0, 0.0, (), [], set(), {}])
 def test_incorrect_datatype(sequence):
     with pytest.raises(TypeError):
         # noinspection PyTypeChecker

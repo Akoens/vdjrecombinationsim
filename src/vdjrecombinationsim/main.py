@@ -50,7 +50,7 @@ def number(args: dict, option: str, minimum: int) -> int:
 
 
 def main(argv: list[str] | None = None) -> None:
-    args = docopt(__doc__, argv=argv)
+    args = docopt(str(__doc__), argv=argv)
     seed, count, delay = number(args, "--seed", 0), number(args, "--count", 1), number(args, "--delay", 1)
     try:
         germline = germline_module.load(args["--germline"] or germline_module.DEFAULT_FASTA)

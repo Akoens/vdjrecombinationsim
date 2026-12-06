@@ -30,3 +30,12 @@ dev = [
 [tool.uv]
 # uv-managed CPython ships Tk, needed for `vdjsim --visual`.
 python-preference = "only-managed"
+
+[tool.pyright]
+# Point the editor's language server (pyright/basedpyright) at uv's virtualenv, so it finds
+# the installed packages (docopt, pytest) and this package itself.
+venvPath = "."
+venv = ".venv"
+
+[tool.ruff]
+line-length = 120

@@ -15,7 +15,7 @@ Get the file for your system from the
 [latest release](https://github.com/Akoens/vdjrecombinationsim/releases/latest):
 
 | System | File | First run |
-|---|---|---|
+| --- | --- | --- |
 | Linux | `vdjsim-linux-x86_64` | `chmod +x vdjsim-linux-x86_64`, then `./vdjsim-linux-x86_64` |
 | Windows | `vdjsim-windows-x86_64.exe` | In a terminal: `.\vdjsim-windows-x86_64.exe`. If SmartScreen warns: *More info → Run anyway*. |
 | macOS (Apple silicon) | `vdjsim-macos-arm64` | `chmod +x vdjsim-macos-arm64 && xattr -d com.apple.quarantine vdjsim-macos-arm64`, then `./vdjsim-macos-arm64` |
@@ -40,7 +40,7 @@ uv downloads the right Python (3.13, with Tk for the window) and the dependencie
 ## Options
 
 | Option | Default | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `--seed=<n>` | `42` | Random seed. The same seed gives exactly the same run. |
 | `--count=<n>` | `10` | Stop after this many functional rearrangements. |
 | `--germline=<fasta>` | packaged locus | Use your own germline FASTA (see [`docs/sdd.md`](docs/sdd.md) §4.1 for the layout). |
@@ -51,7 +51,7 @@ uv downloads the right Python (3.13, with Tk for the window) and the dependencie
 
 ## Example output
 
-```
+```text
 #1  V1-D1-J3  NON-FUNCTIONAL (frameshift)
 DNA      ATGATGTACGTTGATGAAGAAGCACAAGATAGCGCACACGTCGCGAGTCTTGAGCG…
 Protein  MMYVDEEAQDSAHVASLERKDRWQARGEQTDISSAGESVRYTYTRTVPSVLGPRDP…
@@ -91,7 +91,7 @@ The full design is in [`docs/sdd.md`](docs/sdd.md). The assignment it implements
 
 ## Project layout
 
-```
+```text
 src/vdjrecombinationsim/
 ├── main.py            command line (docopt) and text output
 ├── germline.py        load the FASTA, RAG scan: find V, D, J by their RSSs

@@ -13,11 +13,11 @@ The lecture explained gene rearrangement in B cells. This process lends itself w
 ## Reference materials
 
 | Resource | Use | Link |
-|---|---|---|
+| --- | --- | --- |
 | Provided gene sequences | Input for your script | Course environment |
-| IMGT | Reference for V/D/J segments and RSSs, extra sequences | https://www.imgt.org |
-| Janeway's *Immunobiology*, chapter 5 | RSSs, 12/23 rule, P and N nucleotides | Textbook; 5th ed. free: https://www.ncbi.nlm.nih.gov/books/NBK10757/ |
-| Biopython | `Seq(...).translate()` for DNA → protein | https://biopython.org (`pip install biopython`) |
+| IMGT | Reference for V/D/J segments and RSSs, extra sequences | <https://www.imgt.org> |
+| Janeway's *Immunobiology*, chapter 5 | RSSs, 12/23 rule, P and N nucleotides | Textbook; 5th ed. free: <https://www.ncbi.nlm.nih.gov/books/NBK10757/> |
+| Biopython | `Seq(...).translate()` for DNA → protein | <https://biopython.org> (`pip install biopython`) |
 | Python `random` | Random segment choice and lengths | Standard library |
 
 ## How to complete it
