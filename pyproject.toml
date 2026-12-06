@@ -1,0 +1,25 @@
+[project]
+name = "vdjrecombinationsim"
+version = "0.1.0"
+description = "Simulates V(D)J recombination of B-cell heavy-chain receptors."
+readme = "README.md"
+license = "GPL-3.0-only"
+requires-python = ">=3.12"
+dependencies = [
+    "docopt==0.6.2",
+]
+
+[project.scripts]
+vdjsim = "vdjrecombinationsim.main:main"
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "pytest==8.3.4",
+]

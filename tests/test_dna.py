@@ -1,7 +1,7 @@
 import pytest
 
-from genetics.sequence import Sequence
-from genetics.dna import DNA
+from vdjrecombinationsim.genetics.sequence import Sequence
+from vdjrecombinationsim.genetics.dna import DNA
 
 
 @pytest.mark.parametrize('sequence', [None, int(), float(), tuple(), list(), set(), dict()])

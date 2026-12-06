@@ -13,7 +13,7 @@ A F Koens
 # - [ ] Introduce Random nucleotides at cutoff point.
 # - [ ] Check for valid proteins e.g. they can be translated from start to stop
 
-from genetics.dna import DNA
+from vdjrecombinationsim.genetics.dna import DNA
 
 def main():
     # create a sequence object
